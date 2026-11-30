@@ -1,9 +1,3 @@
-"""
-Project : AgriVibes MCP Multi Agent Orchestration
-Maintained By : D.K.C.N Gomes
-Year : 2026
-"""
-
 from langchain.agents import create_agent
 from langchain_core.language_models import BaseChatModel
 
@@ -12,9 +6,7 @@ from agrivibe.agents.weather.prompts import SYSTEM_PROMPT
 from agrivibe.core.mcp import FieldSat, pick_tools
 
 
-# AGENT WEATHER INFORMATION VIA MCP
-# FieldSat is an bject of MCP Adapter Made of Lang Chain to be connected to Fast MCP Server
-def build_weather_agent(model: BaseChatModel, fieldsat: FieldSat): 
+def build_weather_agent(model: BaseChatModel, fieldsat: FieldSat):
     """Builds the Weather Agent: recent and forecast rain for one field, from FieldSat.
 
     Args:

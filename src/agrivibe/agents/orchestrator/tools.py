@@ -1,9 +1,3 @@
-"""
-Project : AgriVibes MCP Multi Agent Orchestration
-Maintained By : D.K.C.N Gomes
-Year : 2026
-"""
-
 """The specialists, wrapped as tools. The orchestrator calls an agent the way it calls any tool.
 
 This is LangChain's subagents pattern: each tool runs its specialist with `ainvoke` and
@@ -19,10 +13,12 @@ from langchain.messages import ToolMessage
 from langchain.tools import BaseTool, ToolRuntime, tool
 from langgraph.types import Command
 
+from agrivibe.agents.fieldoracle import cited_sources
 from agrivibe.agents.fieldsat import FieldContext
 from agrivibe.agents.orchestrator.memory import AgriVibeState, FarmerContext, Finding, Requirements
 
 logger = logging.getLogger(__name__)
+
 
 def brief(task: str, requirements: Requirements | None) -> str:
     """Puts the saved requirements above the task, so every specialist works on the same field."""
@@ -35,31 +31,33 @@ def brief(task: str, requirements: Requirements | None) -> str:
         f"{task}"
     )
 
+
 def as_text(finding: Finding) -> str:
     """Writes a finding for a model to read: the summary, then the data as JSON."""
     if not finding["data"]:
         return finding["summary"]
     return f"{finding['summary']}\nData: {json.dumps(finding['data'])}"
 
+
 def failed(error: Exception) -> Finding:
     """The finding for a specialist that raised, so one broken specialist does not end the whole answer."""
     return Finding(summary=f"This agent failed and returned nothing ({error}).", data={})
 
-# Command to update the Oracle's State Object (memory) with Tool call result message text
+
 def save_finding(name: str, finding: Finding, runtime: ToolRuntime) -> Command:
     """Writes a specialist's finding to central memory and hands it to the orchestrator.
 
     A tool that updates state returns a Command instead of a string. The Command must
     include the ToolMessage the orchestrator reads as the tool's result.
     """
-    return Command(update={  
+    return Command(update={
         "findings": {name: finding},
         "messages": [ToolMessage(as_text(finding), tool_call_id=runtime.tool_call_id)],
     })
 
 
 @tool(parse_docstring=True)
-def save_requirements(
+async def save_requirements(
     field_id: str, crop: str, problem: str, timeframe: str, runtime: ToolRuntime[FarmerContext, AgriVibeState]
 ) -> Command:
     """Save what the farmer needs. Call it once you know the field, before you ask a specialist about it.
@@ -71,13 +69,10 @@ def save_requirements(
         timeframe: The period it is about, for example "this week". Use "now" if the farmer gave none.
     """
     requirements = Requirements(field_id=field_id, crop=crop, problem=problem, timeframe=timeframe)
-
     # Long-term memory: the farmer's field is still known in their next conversation.
+    # aput, not put: the Postgres store only allows async calls inside the app's event loop.
     if runtime.store is not None:
-        runtime.store.put(("farmers", runtime.context.user_id), "farm", {"field_id": field_id, "crop": crop})
-
-    # returns a command object of type lang graph to update the state of agrivibe state object    
-    # purpose is to let know to model that , the perticular tool was executed
+        await runtime.store.aput(("farmers", runtime.context.user_id), "farm", {"field_id": field_id, "crop": crop})
     return Command(update={
         "requirements": requirements,
         "messages": [ToolMessage(f"Saved: {requirements}", tool_call_id=runtime.tool_call_id)],
@@ -101,7 +96,6 @@ def make_specialist_tools(weather_agent, farm_context_agent, knowledge_agent, ad
         ask_weather_agent, ask_farm_context_agent, ask_knowledge_agent and ask_advisory_agent.
     """
 
-    # Common method to Communicate with FieldSat MCP Server and save the respond result as a Report 
     async def ask_fieldsat_agent(agent, name: str, task: str, runtime: ToolRuntime[FarmerContext, AgriVibeState]):
         """Runs the Weather or Farm Context Agent on the saved field and saves its report as a finding."""
         requirements = runtime.state.get("requirements")
@@ -120,7 +114,6 @@ def make_specialist_tools(weather_agent, farm_context_agent, knowledge_agent, ad
             finding = failed(error)
         return save_finding(name, finding, runtime)
 
-    # Tool For : Communicate with tool  of Weather Information by open-meteo api via Field-Sat MCP Server
     @tool(parse_docstring=True)
     async def ask_weather_agent(task: str, runtime: ToolRuntime[FarmerContext, AgriVibeState]) -> Command:
         """Ask the Weather Agent about the rain on the farmer's field: the last 7 days, the last 48 hours and the next 48 hours.
@@ -132,8 +125,7 @@ def make_specialist_tools(weather_agent, farm_context_agent, knowledge_agent, ad
                 comes from the saved requirements.
         """
         return await ask_fieldsat_agent(weather_agent, "weather", task, runtime)
-    
-    # Tool For : Communicate with Copernucus Satellite tool via Field-Sat MCP Server
+
     @tool(parse_docstring=True)
     async def ask_farm_context_agent(task: str, runtime: ToolRuntime[FarmerContext, AgriVibeState]) -> Command:
         """Ask the Farm Context Agent how healthy the farmer's field looks from the satellite: NDVI trend, uniformity and data quality.
@@ -146,7 +138,6 @@ def make_specialist_tools(weather_agent, farm_context_agent, knowledge_agent, ad
         """
         return await ask_fieldsat_agent(farm_context_agent, "farm_context", task, runtime)
 
-    # Tool For : Communicate with Field Oralcle Knowledge Base with vector DB
     @tool(parse_docstring=True)
     async def ask_knowledge_agent(question: str, runtime: ToolRuntime[FarmerContext, AgriVibeState]) -> Command:
         """Ask the Agri Knowledge Agent (FieldOracle), which searches cultivation guides, government policies and farm records.
@@ -160,16 +151,16 @@ def make_specialist_tools(weather_agent, farm_context_agent, knowledge_agent, ad
         """
         task = brief(question, runtime.state.get("requirements"))
         try:
-            result = await knowledge_agent.ainvoke({"messages": [{"role": "user", "content": task}]}) # Call ai agent
-
+            result = await knowledge_agent.ainvoke({"messages": [{"role": "user", "content": task}]})
             answer = result["structured_response"]  # a CitedAnswer
-
             # Each sentence followed by the passages it cites, and every cited id once, in order.
             text = " ".join(f"{s.sentence} [{', '.join(s.citations)}]" for s in answer.sentences)
             citations = list(dict.fromkeys(c for s in answer.sentences for c in s.citations))
             finding = Finding(
                 summary=text if answer.found and text else "The knowledge base does not cover this.",
                 data={"found": answer.found, "citations": citations},
+                # as_text never includes sources, so the passages reach the farmer without filling a prompt.
+                sources=cited_sources(result["messages"], citations),
             )
         except Exception as error:
             logger.exception("%s failed", knowledge_agent.name)
@@ -177,8 +168,7 @@ def make_specialist_tools(weather_agent, farm_context_agent, knowledge_agent, ad
         return save_finding("knowledge", finding, runtime)
 
     # return_direct: the Advisory Agent's answer is the reply. The orchestrator does not reword it.
-    # return_direct=True stops the loop , agent does not goes to model with this asnwer. consider its final
-    @tool(parse_docstring=True, return_direct=True) 
+    @tool(parse_docstring=True, return_direct=True)
     async def ask_advisory_agent(decision: str, runtime: ToolRuntime[FarmerContext, AgriVibeState]) -> str:
         """Ask the Advisory Agent for the final recommendation on a decision, such as whether to spray or fertilise this week.
 
@@ -197,7 +187,7 @@ def make_specialist_tools(weather_agent, farm_context_agent, knowledge_agent, ad
         )
         try:
             result = await advisory_agent.ainvoke({"messages": [{"role": "user", "content": task}]})
-            return result["messages"][-1].text # Last message what is generated as final
+            return result["messages"][-1].text
         except Exception as error:
             logger.exception("%s failed", advisory_agent.name)
             return failed(error)["summary"]

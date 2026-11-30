@@ -1,9 +1,3 @@
-"""
-Project : AgriVibes MCP Multi Agent Orchestration
-Maintained By : D.K.C.N Gomes
-Year : 2026
-"""
-
 from langchain.agents import create_agent
 from langchain_core.language_models import BaseChatModel
 from langchain_core.vectorstores import VectorStore
@@ -15,7 +9,6 @@ from agrivibe.agents.fieldoracle.tools import make_search_tool
 from agrivibe.core.reranker import Reranker
 
 
-# AGENT communicate with Vector DB Knowledge Base
 def build_fieldoracle_agent(
     model: BaseChatModel,
     vector_store: VectorStore,

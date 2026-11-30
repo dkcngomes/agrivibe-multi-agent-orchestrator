@@ -1,9 +1,3 @@
-"""
-Project : AgriVibes MCP Multi Agent Orchestration
-Maintained By : D.K.C.N Gomes
-Year : 2026
-"""
-
 from langchain.agents import create_agent
 from langchain_core.language_models import BaseChatModel
 from langgraph.store.base import BaseStore
@@ -15,9 +9,6 @@ from agrivibe.agents.orchestrator.tools import make_specialist_tools, save_requi
 from agrivibe.core.mcp import FieldSat, pick_tools
 
 
-# AGENT TO COMMUNICATE WITH USER
-# Keeps Conversation tagged with Check Pointer
-# Coordinate specialist agents
 def build_orchestrator(
     model: BaseChatModel,
     fieldsat: FieldSat,

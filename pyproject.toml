@@ -17,6 +17,9 @@ dependencies = [
     "pydantic-settings>=2.15.0",
     "pypdf>=6.19.0",
     "langfuse>=5.0.4",
+    "psycopg[binary]>=3.3.9",
+    "psycopg-pool>=3.3.3",
+    "langgraph-checkpoint-postgres>=3.2.1",
 ]
 
 [build-system]

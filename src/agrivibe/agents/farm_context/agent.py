@@ -1,9 +1,3 @@
-"""
-Project : AgriVibes MCP Multi Agent Orchestration
-Maintained By : D.K.C.N Gomes
-Year : 2026
-"""
-
 from langchain.agents import create_agent
 from langchain_core.language_models import BaseChatModel
 
@@ -12,8 +6,6 @@ from agrivibe.agents.fieldsat import FieldContext, FieldSatReport
 from agrivibe.core.mcp import FieldSat, pick_tools
 
 
-# AGENT SATELLITE INFORMATION VIA MCP
-# FieldSat is an Object of MCP Adapter Made of Lang Chain to be connected to Fast MCP Server
 def build_farm_context_agent(model: BaseChatModel, fieldsat: FieldSat):
     """Builds the Farm Context Agent: satellite field health for one field, from FieldSat.
 
@@ -30,7 +22,7 @@ def build_farm_context_agent(model: BaseChatModel, fieldsat: FieldSat):
         model,
         tools=pick_tools(fieldsat.tools, "get_satellite_analysis"),
         system_prompt=fieldsat.prompt(SYSTEM_PROMPT),
-        middleware=[FieldSatReport()], # *with default kwargs
+        middleware=[FieldSatReport()],
         context_schema=FieldContext,
         name="farm_context_agent",
     )
