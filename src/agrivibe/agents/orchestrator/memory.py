@@ -1,9 +1,3 @@
-"""
-Project : AgriVibes MCP Multi Agent Orchestration
-Maintained By : D.K.C.N Gomes
-Year : 2026
-"""
-
 """Central memory: what the orchestrator and the specialists share, and for how long.
 
 - Context (`FarmerContext`): who is asking. The app passes it with every run. Agents read it
@@ -21,7 +15,6 @@ from langchain.agents import AgentState
 from langchain.agents.middleware import ModelRequest, dynamic_prompt
 
 
-# Conext being maintained for the Orchestrator
 @dataclass
 class FarmerContext:
     """Who is asking. Passed with every run."""
@@ -43,6 +36,8 @@ class Finding(TypedDict):
 
     summary: str
     data: dict[str, Any]  # FieldSat's reply, or FieldOracle's found and citations; empty if it failed
+    # FieldOracle only: the cited passages in full, for the farmer to check. No model reads them.
+    sources: NotRequired[list[dict[str, Any]]]
 
 
 def merge_findings(current: dict[str, Finding], update: dict[str, Finding]) -> dict[str, Finding]:
@@ -62,42 +57,21 @@ class AgriVibeState(AgentState):
     """The orchestrator's state: its messages, plus the shared workflow state."""
 
     requirements: NotRequired[Requirements]
-    #merge_findings reducer will prevent loosing  parreal running agent findging and merge them together 
-    findings: Annotated[dict[str, Finding], merge_findings] 
+    findings: Annotated[dict[str, Finding], merge_findings]
 
-"""
-    // Example Agri Vibe State after execution of tools
-    {
-        "field_oracle :"{
-            "summary" : "satellite agent NDVI findings"
-             "data": {
-                "data_point_1" : ".....",
-                "data_point_2" : "....."
-             }
-        }, 
-        "weather_agent" : {
-            "summary" : weather agent findings"
-            "data": {
-               "data_point_1" : ".....",
-               "data_point_2" : "....."
-            }            
-        }    
-    }
 
-"""
-
-# Allowing the user to switch the Farm @dynamically during the conversation
 @dynamic_prompt
-def remember_the_farm(request: ModelRequest[FarmerContext]) -> str:
+async def remember_the_farm(request: ModelRequest[FarmerContext]) -> str:
     """Adds the farmer's saved field, from the store, to the orchestrator's system prompt.
 
     This runs before every model call, so a new conversation already knows the field the
-    farmer talked about last time.
+    farmer talked about last time. It is async because the Postgres store only allows
+    async calls inside the app's event loop.
     """
     prompt = request.system_prompt or ""
     store = request.runtime.store
     # Without a store (the orchestrator was built without one) there is nothing to remember.
-    saved = store.get(("farmers", request.runtime.context.user_id), "farm") if store else None
+    saved = await store.aget(("farmers", request.runtime.context.user_id), "farm") if store else None
     if saved is None:
         return prompt
     farm = saved.value

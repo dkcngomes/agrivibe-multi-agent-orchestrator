@@ -1,10 +1,7 @@
-"""
-Project : AgriVibes MCP Multi Agent Orchestration
-Maintained By : D.K.C.N Gomes
-Year : 2026
-"""
-
 """The FieldSat MCP server's tools, loaded as LangChain tools, and its instructions for using them.
+
+FieldSat (built in Level 6 Lesson 3) runs as its own process. This app never imports
+its code: it asks the server which tools it has, over MCP, when the app starts.
 
 How to use the tools (which one to call first, what each argument means) is the server's
 business, because only the server knows when its tools change. So the agents' own prompts
@@ -21,10 +18,10 @@ from langchain.tools import BaseTool
 
 with warnings.catch_warnings():
     warnings.simplefilter("ignore")  # langchain.mcp is marked beta; the warning is expected
+    from langchain.mcp import MCPAdapter
 
-from langchain.mcp import MCPAdapter
+START_FIELDSAT = "uv run fieldsat --demo --transport http --port 8001"
 
-START_FIELDSAT = "uv run fieldsat --transport http --port 8001" #MCP Server http mode Start-Up Command.
 
 @dataclass
 class FieldSat:
@@ -43,7 +40,7 @@ class FieldSat:
             f"{self.instructions}"
         )
 
-# Tool Call for the MCP Server on Start Up.
+
 async def load_fieldsat(url: str | FastMCP) -> FieldSat:
     """Connects to the FieldSat MCP server and reads its tools and its instructions.
 
@@ -62,7 +59,7 @@ async def load_fieldsat(url: str | FastMCP) -> FieldSat:
         RuntimeError: If the server cannot be reached.
     """
     try:
-        async with MCPAdapter(url) as adapter: # MCP Adapter Made of Lang Chain to be connected to Fast MCP Server
+        async with MCPAdapter(url) as adapter:
             tools = await adapter.list_tools()
             # Sent once, when the session starts, so it is read while still connected.
             client = cast(Client, adapter.client)  # one server gives one client, never a ClientGroup
@@ -70,10 +67,10 @@ async def load_fieldsat(url: str | FastMCP) -> FieldSat:
     except Exception as error:
         raise RuntimeError(
             f"Could not reach the FieldSat MCP server at {url}. "
-            f"Start it from code repo with: {START_FIELDSAT}"
+            f"Start it from your Level 6 Lesson 3 repo with: {START_FIELDSAT}"
         ) from error
 
-# helper method to pick tool 
+
 def pick_tools(tools: list[BaseTool], *names: str) -> list[BaseTool]:
     """Returns the tools with these names, in that order.
 
