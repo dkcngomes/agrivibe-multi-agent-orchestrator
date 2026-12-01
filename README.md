@@ -4,17 +4,17 @@ Maintained By : D.K.C.N Gomes
 Year : 2026
 -->
 
-# AgriVibe backend
+# Agrivibe-Multi-Agentic-Orchestrator
 
 The backend behind AgriVibe, an advisory app for farmers in Sri Lanka. It is a FastAPI app.
 The code is kept small on purpose,
 
-It started in Level 4 as FieldOracle, the knowledge service. You upload PDFs (cultivation
+It started as FieldOracle, the knowledge service. User upload PDFs (cultivation
 guides, government circulars, farm records) and FieldOracle splits them, embeds them and
-stores them in Pinecone. You ask a question and a RAG agent searches that store and answers
+stores them in Pinecone. User ask a question and a RAG agent searches that store and answers
 with a citation after every sentence, so every sentence traces back to passages in a PDF.
 
-In Level 6 it becomes a multi-agent backend. The farmer talks to an orchestrator, which
+In next Level  it becomes a multi-agent backend. The farmer talks to an orchestrator, which
 calls specialist agents as tools: FieldOracle for knowledge, a Weather Agent and a Farm
 Context Agent that read field evidence from the FieldSat MCP server, and an Advisory Agent
 that turns their evidence into one recommendation.
@@ -41,7 +41,7 @@ copy .env.example .env
 
 Then open `.env` and paste in both keys.
 
-The app also needs the FieldSat MCP server from Level 6 Lesson 3. In that repo, in a second
+The app also needs the Agrivibe-mcp-server . In that repo, in a second
 terminal, start it before you start this app:
 
 ```bash
@@ -68,7 +68,7 @@ Each step is one branch and one pull request, merged in class.
 
 `src/agrivibe/config.py` reads every setting from `.env` with pydantic-settings. The two API keys
 have no default, so the app refuses to start without them. `src/agrivibe/main.py` creates the
-FastAPI app, allows the AgriVibe frontend's origin (CORS), and serves `GET /health`.
+FastAPI app, allows the Agrivibe-gradio-frontend's origin (CORS), and serves `GET /health`.
 `src/agrivibe/dependencies.py` is where every shared object gets built. It holds one function so
 far.
 
@@ -272,8 +272,9 @@ a chunk by how many words of the query it contains.
 
 ### Step 08 · FieldSat tools over MCP
 
-The Weather and Farm Context agents read field evidence from FieldSat, the MCP server you
-built in Level 6 Lesson 3. This app never imports FieldSat's code. `core/mcp.py` asks the
+The Weather and Farm Context agents read field evidence from AgrivibeMCP.
+
+This app never imports FieldSat's code. `core/mcp.py` asks the
 server for its tools with `MCPAdapter` (from `langchain[mcp]`) and gets back ordinary
 LangChain tools, with the names, descriptions and argument schemas the server published.
 `pick_tools` gives each agent only the tools it needs.
