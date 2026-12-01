@@ -569,7 +569,7 @@ each conversation, turn by turn.
 
 ## Using it from the AgriVibe frontend
 
-The AgriVibe Lite frontend (Next.js) keeps all its knowledge in four Markdown files
+The AgriVibe frontend  keeps all its knowledge in four Markdown files
 pasted into one agent's prompt. FieldOracle replaces that with retrieval:
 
 - Its Crop Knowledge agent calls `POST /ask` (or `POST /search`) instead of reading
