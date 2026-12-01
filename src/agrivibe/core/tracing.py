@@ -2,8 +2,10 @@ from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.runnables import RunnableConfig
 from langfuse import Langfuse
 from langfuse.langchain import CallbackHandler
-from agrivibe.core.guardrails import redact_phones
+
 from agrivibe.config import Settings
+from agrivibe.core.guardrails import redact_phones
+
 
 def create_langfuse(settings: Settings) -> Langfuse | None:
     """Creates the Langfuse client, or None when the Langfuse keys are not set.
