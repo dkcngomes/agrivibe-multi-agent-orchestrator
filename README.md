@@ -4,7 +4,7 @@ Maintained By : D.K.C.N Gomes
 Year : 2026
 -->
 
-# AgriVibe backend
+# Agrivibe-Multi-Agentic-Orchestrator
 
 The backend behind AgriVibe, an advisory app for farmers in Sri Lanka. It is a FastAPI app.
 The code is kept small on purpose,
@@ -41,7 +41,7 @@ copy .env.example .env
 
 Then open `.env` and paste in both keys.
 
-The app also needs the FieldSat MCP server from Level 6 Lesson 3. In that repo, in a second
+The app also needs the Agrivibe-mcp-server . In that repo, in a second
 terminal, start it before you start this app:
 
 ```bash
@@ -68,7 +68,7 @@ Each step is one branch and one pull request, merged in class.
 
 `src/agrivibe/config.py` reads every setting from `.env` with pydantic-settings. The two API keys
 have no default, so the app refuses to start without them. `src/agrivibe/main.py` creates the
-FastAPI app, allows the AgriVibe frontend's origin (CORS), and serves `GET /health`.
+FastAPI app, allows the Agrivibe-gradio-frontend's origin (CORS), and serves `GET /health`.
 `src/agrivibe/dependencies.py` is where every shared object gets built. It holds one function so
 far.
 
