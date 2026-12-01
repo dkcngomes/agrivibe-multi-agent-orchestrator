@@ -40,7 +40,7 @@ class FieldSat:
             f"{self.instructions}"
         )
 
-
+# Loads FieldSat's tools over MCP at startup
 async def load_fieldsat(url: str | FastMCP) -> FieldSat:
     """Connects to the FieldSat MCP server and reads its tools and its instructions.
 
@@ -64,6 +64,8 @@ async def load_fieldsat(url: str | FastMCP) -> FieldSat:
             # Sent once, when the session starts, so it is read while still connected.
             client = cast(Client, adapter.client)  # one server gives one client, never a ClientGroup
             return FieldSat(tools=tools, instructions=client.instructions or "")
+        
+    # @load_fieldsat - If field sat is not reachable , breaks the build up in run time    
     except Exception as error:
         raise RuntimeError(
             f"Could not reach the FieldSat MCP server at {url}. "
