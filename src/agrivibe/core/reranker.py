@@ -27,6 +27,7 @@ class Reranker:
                 name and the number of candidates to re-score.
         """
         self.candidates = settings.rerank_candidates
+
         # Hosted by Pinecone, so it reuses the Pinecone key and downloads nothing.
         self.model = PineconeRerank(model=settings.rerank_model, pinecone_api_key=settings.pinecone_api_key)
 
@@ -44,6 +45,7 @@ class Reranker:
         # The record id goes along so the results map back to our chunks, never metadata chunk_id.
         passages = [{"id": doc.id, "text": doc.page_content} for doc in docs]
         results = self.model.rerank(passages, query, top_n=len(passages))
+
         scores = {result["index"]: result["score"] for result in results}
         return [scores[i] for i in range(len(docs))] if results else []
 
@@ -77,6 +79,7 @@ def rerank(
 
     reranked = []
     for (doc, similarity), rerank_score in zip(hits, scores):
+        
         # Copy the metadata so the score does not leak into the store's own copy of the chunk.
         metadata = {**doc.metadata, "rerank_score": rerank_score}
         doc = Document(id=doc.id, page_content=doc.page_content, metadata=metadata)

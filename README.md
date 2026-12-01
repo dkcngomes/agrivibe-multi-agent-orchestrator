@@ -589,3 +589,49 @@ For the multi-agent chat, call `POST /chat` instead:
 
 
 ## Startup Locally : uv run fastapi dev
+
+## Current project status
+
+The backend now persists conversations, turns, and farmer memory in PostgreSQL. `DATABASE_URL` is required in `.env`; with Neon, use the direct connection string rather than a `-pooler` URL. The database tables are created when the app starts. PostgreSQL and the FieldSat MCP server must both be reachable before the API will start.
+
+### Current API and farmer identity
+
+The currently mounted routes are:
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/health` | Health check |
+| `GET` | `/me` | Return the farmer configured for this server |
+| `POST` | `/documents` | Index a PDF |
+| `POST` | `/search` | Search indexed passages |
+| `POST` | `/chat` | Chat with the orchestrator and its specialist agents |
+| `GET` | `/threads` | List the configured farmer's conversations |
+| `GET` | `/threads/{thread_id}` | Read a conversation and its saved evidence |
+| `DELETE` | `/threads/{thread_id}` | Delete a conversation and its saved state |
+
+FieldOracle is currently called as a specialist by `/chat`; the older standalone `/ask` examples above are not mounted by the current application. The chat request accepts `message` and an optional `thread_id`. Farmer identity comes from server settings (`FARMER_ID` and `FARMER_NAME`), not from a `user_id` in the request. Authentication is not wired in yet.
+
+### Local database and Docker Compose
+
+For a local run, set `DATABASE_URL` in `.env` as well as the OpenAI and Pinecone keys, start FieldSat as described above, then run `uv run fastapi dev`. The backend creates its PostgreSQL tables at startup.
+
+The Dockerfile builds a non-root production image and exposes the `/health` endpoint as its container health check. Docker Compose starts both the backend and demo FieldSat service:
+
+```bash
+docker compose up --build
+```
+
+The Compose file expects the companion `agrivibe-mcp-server` checkout at `../agrivibe-mcp-server`. Put the required API keys and `DATABASE_URL` in this project's `.env`. The API is published on `127.0.0.1:8000`; stop the stack with `docker compose down`.
+
+### Guardrails and evaluations
+
+Guardrails are enabled by default. They include OpenAI input moderation, phone-number redaction, filtering instruction-like text from FieldSat tool output, per-turn model and tool call limits, and a check that withholds fertiliser recommendations above the configured `MAX_DOSE_KG_PER_HA` threshold (default `150`). Set `MODERATION=false` to skip the moderation API call, or `GUARDRAILS=false` to disable the guardrails for a demonstration. Langfuse tracing is optional; the configured environment defaults to `production`.
+
+The test suite uses fakes for model and Pinecone calls. Tests that exercise persisted conversations also need an empty PostgreSQL database configured with `TEST_DATABASE_URL`. CI runs Ruff and pytest. The `evals/` directory contains a golden-set model evaluation and a pass/fail gate; run them with:
+
+```bash
+uv run python -m evals.run_evals --runs 3
+uv run python -m evals.gate
+```
+
+The evaluation run uses live model calls and may use Pinecone when it is available. It writes `evals/results/latest.json`, which the gate compares with the committed baseline.

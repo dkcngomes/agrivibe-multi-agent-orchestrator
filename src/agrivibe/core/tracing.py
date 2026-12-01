@@ -2,9 +2,27 @@ from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.runnables import RunnableConfig
 from langfuse import Langfuse
 from langfuse.langchain import CallbackHandler
-
+from agrivibe.core.guardrails import redact_phones
 from agrivibe.config import Settings
 
+def create_langfuse(settings: Settings) -> Langfuse | None:
+    """Creates the Langfuse client, or None when the Langfuse keys are not set.
+
+    The keys are passed here because pydantic-settings reads `.env` without putting its values in
+    the environment, where Langfuse would look for them.
+
+    Two Lesson 3 settings: `environment` separates development traces from production ones, and
+    `mask` runs on everything sent to Langfuse, so a phone number a farmer types is never stored.
+    """
+    if settings.langfuse_public_key is None or settings.langfuse_secret_key is None:
+        return None
+    return Langfuse(
+        public_key=settings.langfuse_public_key,
+        secret_key=settings.langfuse_secret_key.get_secret_value(),
+        base_url=settings.langfuse_base_url,
+        environment=settings.langfuse_environment,
+        mask=lambda *, data, **_: redact_phones(data),
+    )
 
 def create_tracer(settings: Settings) -> CallbackHandler | None:
     """Creates the Langfuse callback handler, or None when the Langfuse keys are not set.

@@ -13,7 +13,7 @@ from langchain_core.messages import ToolMessage
 from langgraph.runtime import Runtime
 from pydantic import BaseModel
 
-
+# middleware for FieldSat agents
 @dataclass
 class FieldContext:
     """The field to report on. Pass it with every run: `ainvoke(..., context=FieldContext(field_id))`."""
@@ -28,7 +28,7 @@ class FieldReport(BaseModel):
     summary: str  # the agent's last message, in its own words
     data: dict[str, Any] | None  # FieldSat's reply, exactly as the server sent it. None if the tool failed.
 
-
+# After MCP Agent Call - @hook
 class FieldSatReport(AgentMiddleware[AgentState, FieldContext]):
     """Pins every FieldSat call to the context's field, then builds the FieldReport."""
 

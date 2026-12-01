@@ -31,13 +31,17 @@ async def lifespan(app: FastAPI):
     Postgres are required: the app refuses to start if either cannot be reached.
     """
     settings = get_settings()
+    # @load_fieldsat - If field sat is not reachable , breaks the build up
     fieldsat = await load_fieldsat(settings.fieldsat_url)
+
     print("FieldSat tools:", ", ".join(tool.name for tool in fieldsat.tools))
     async with open_database(settings.database_url.get_secret_value()) as db:
         print("Postgres: connected; threads and farmer memory persist")
         app.state.thread_service = ThreadService(db.pool, db.checkpointer)
+
         # The seed: the one farmer this deployment serves (see current_farmer) must exist before they chat.
         await app.state.thread_service.add_farmer(Farmer(id=settings.farmer_id, name=settings.farmer_name))
+
         app.state.chat_service = build_chat_service(
             settings, fieldsat, db.checkpointer, db.store, app.state.thread_service
         )

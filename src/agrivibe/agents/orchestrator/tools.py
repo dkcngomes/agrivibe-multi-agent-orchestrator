@@ -95,7 +95,7 @@ def make_specialist_tools(weather_agent, farm_context_agent, knowledge_agent, ad
     Returns:
         ask_weather_agent, ask_farm_context_agent, ask_knowledge_agent and ask_advisory_agent.
     """
-
+# MCP
     async def ask_fieldsat_agent(agent, name: str, task: str, runtime: ToolRuntime[FarmerContext, AgriVibeState]):
         """Runs the Weather or Farm Context Agent on the saved field and saves its report as a finding."""
         requirements = runtime.state.get("requirements")
@@ -114,6 +114,7 @@ def make_specialist_tools(weather_agent, farm_context_agent, knowledge_agent, ad
             finding = failed(error)
         return save_finding(name, finding, runtime)
 
+# SPECIALISTS 01
     @tool(parse_docstring=True)
     async def ask_weather_agent(task: str, runtime: ToolRuntime[FarmerContext, AgriVibeState]) -> Command:
         """Ask the Weather Agent about the rain on the farmer's field: the last 7 days, the last 48 hours and the next 48 hours.
@@ -126,6 +127,7 @@ def make_specialist_tools(weather_agent, farm_context_agent, knowledge_agent, ad
         """
         return await ask_fieldsat_agent(weather_agent, "weather", task, runtime)
 
+# SPECIALISTS 02
     @tool(parse_docstring=True)
     async def ask_farm_context_agent(task: str, runtime: ToolRuntime[FarmerContext, AgriVibeState]) -> Command:
         """Ask the Farm Context Agent how healthy the farmer's field looks from the satellite: NDVI trend, uniformity and data quality.
@@ -137,7 +139,9 @@ def make_specialist_tools(weather_agent, farm_context_agent, knowledge_agent, ad
                 the saved requirements.
         """
         return await ask_fieldsat_agent(farm_context_agent, "farm_context", task, runtime)
-
+    
+# Vector DB
+# SPECIALISTS 03
     @tool(parse_docstring=True)
     async def ask_knowledge_agent(question: str, runtime: ToolRuntime[FarmerContext, AgriVibeState]) -> Command:
         """Ask the Agri Knowledge Agent (FieldOracle), which searches cultivation guides, government policies and farm records.
@@ -166,7 +170,9 @@ def make_specialist_tools(weather_agent, farm_context_agent, knowledge_agent, ad
             logger.exception("%s failed", knowledge_agent.name)
             finding = failed(error)
         return save_finding("knowledge", finding, runtime)
-
+    
+# Final recommendation composer
+# SPECIALISTS 04
     # return_direct: the Advisory Agent's answer is the reply. The orchestrator does not reword it.
     @tool(parse_docstring=True, return_direct=True)
     async def ask_advisory_agent(decision: str, runtime: ToolRuntime[FarmerContext, AgriVibeState]) -> str:
