@@ -1,6 +1,6 @@
 """The FieldSat MCP server's tools, loaded as LangChain tools, and its instructions for using them.
 
-FieldSat (built in Level 6 Lesson 3) runs as its own process. This app never imports
+FieldSat runs as its own process. This app never imports
 its code: it asks the server which tools it has, over MCP, when the app starts.
 
 How to use the tools (which one to call first, what each argument means) is the server's
@@ -69,7 +69,7 @@ async def load_fieldsat(url: str | FastMCP) -> FieldSat:
     except Exception as error:
         raise RuntimeError(
             f"Could not reach the FieldSat MCP server at {url}. "
-            f"Start it from your Level 6 Lesson 3 repo with: {START_FIELDSAT}"
+            f"Start it from your FieldSat repo with: {START_FIELDSAT}"
         ) from error
 
 

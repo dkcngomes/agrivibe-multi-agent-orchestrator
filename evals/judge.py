@@ -1,4 +1,4 @@
-"""The LLM-as-judge (Lesson 3). One narrow question per call, pass/fail plus a reason, structured output.
+"""The LLM-as-judge . One narrow question per call, pass/fail plus a reason, structured output.
 
 Treat the judge like any other model: pin it (JUDGE_MODEL), keep the rubric narrow, and check it against
 human labels before you trust it. A judge from the same model family as the agent can share its blind spots.

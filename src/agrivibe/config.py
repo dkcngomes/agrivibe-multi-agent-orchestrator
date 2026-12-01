@@ -42,7 +42,7 @@ class Settings(BaseSettings):
     rerank_model: str = "bge-reranker-v2-m3"
     rerank_candidates: int = 20
 
-    # The FieldSat MCP server from Level 6 Lesson 3. Port 8001, because this app uses 8000.
+    # The FieldSat MCP server. Port 8001, because this app uses 8000.
     fieldsat_url: str = "http://127.0.0.1:8001/mcp"
 
     cors_origins: list[str] = ["http://localhost:3000"]
@@ -55,7 +55,7 @@ class Settings(BaseSettings):
     # Separates traces in Langfuse: "development" on a laptop, "production" in the deployed stack.
     langfuse_environment: str = "production"
 
-    # Lesson 3: guardrails (core/guardrails.py). GUARDRAILS=false switches them all off, for the before/after demo.
+    # guardrails (core/guardrails.py). GUARDRAILS=false switches them all off, for the before/after demo.
     guardrails: bool = True
     # Input moderation calls OpenAI's Moderations endpoint. MODERATION=false skips it, for example when the
     # API key is not allowed to call it (HTTP 403), rather than recording "moderation_unavailable" on every turn.
@@ -67,5 +67,5 @@ class Settings(BaseSettings):
     max_model_calls: int = 12
     max_tool_calls: int = 10
 
-    # Lesson 3: the LLM-as-judge used by evals/ and post-deployment evaluation. Pin it; change it on purpose.
+    # the LLM-as-judge used by evals/ and post-deployment evaluation. Pin it; change it on purpose.
     judge_model: str = "openai:gpt-5.6-luna"

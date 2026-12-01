@@ -1,4 +1,4 @@
-"""The CI gate (Lesson 3): decide pass/fail from an eval results file, the committed baseline and gate.toml.
+"""The CI gate : decide pass/fail from an eval results file, the committed baseline and gate.toml.
 
     uv run python -m evals.gate                                  # gate evals/results/latest.json
     uv run python -m evals.gate --results evals/results/x.json

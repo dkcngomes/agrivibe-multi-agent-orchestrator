@@ -11,7 +11,7 @@ def create_langfuse(settings: Settings) -> Langfuse | None:
     The keys are passed here because pydantic-settings reads `.env` without putting its values in
     the environment, where Langfuse would look for them.
 
-    Two Lesson 3 settings: `environment` separates development traces from production ones, and
+    Two settings: `environment` separates development traces from production ones, and
     `mask` runs on everything sent to Langfuse, so a phone number a farmer types is never stored.
     """
     if settings.langfuse_public_key is None or settings.langfuse_secret_key is None:

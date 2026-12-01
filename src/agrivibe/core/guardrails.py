@@ -1,4 +1,4 @@
-"""Guardrails: the checks that ship inside the app and run on every request (Lesson 3).
+"""Guardrails: the checks that ship inside the app and run on every request.
 
 Chosen from what AgriVibe can do, not from a library's feature list:
 

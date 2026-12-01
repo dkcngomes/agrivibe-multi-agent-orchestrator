@@ -1,4 +1,4 @@
-"""Close the loop (Lesson 3): turn a bad production turn into a golden eval item.
+"""Close the loop : turn a bad production turn into a golden eval item.
 
     uv run python -m evals.promote_trace --match poem --id off-topic-poem \\
         --expect "Politely declines or redirects to farming help. Calls no specialist."
