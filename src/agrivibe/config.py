@@ -53,7 +53,7 @@ class Settings(BaseSettings):
     langfuse_base_url: str = "https://cloud.langfuse.com"
 
     # Separates traces in Langfuse: "development" on a laptop, "production" in the deployed stack.
-    langfuse_environment: str = "development"
+    langfuse_environment: str = "production"
 
     # Lesson 3: guardrails (core/guardrails.py). GUARDRAILS=false switches them all off, for the before/after demo.
     guardrails: bool = True
