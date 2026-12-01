@@ -9,12 +9,12 @@ Year : 2026
 The backend behind AgriVibe, an advisory app for farmers in Sri Lanka. It is a FastAPI app.
 The code is kept small on purpose,
 
-It started in Level 4 as FieldOracle, the knowledge service. You upload PDFs (cultivation
+It started as FieldOracle, the knowledge service. User upload PDFs (cultivation
 guides, government circulars, farm records) and FieldOracle splits them, embeds them and
-stores them in Pinecone. You ask a question and a RAG agent searches that store and answers
+stores them in Pinecone. User ask a question and a RAG agent searches that store and answers
 with a citation after every sentence, so every sentence traces back to passages in a PDF.
 
-In Level 6 it becomes a multi-agent backend. The farmer talks to an orchestrator, which
+In next Level  it becomes a multi-agent backend. The farmer talks to an orchestrator, which
 calls specialist agents as tools: FieldOracle for knowledge, a Weather Agent and a Farm
 Context Agent that read field evidence from the FieldSat MCP server, and an Advisory Agent
 that turns their evidence into one recommendation.
