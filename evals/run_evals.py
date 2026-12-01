@@ -1,4 +1,4 @@
-"""Run the golden set against the real model, N times, and score every answer (Lesson 3, tier 3).
+"""Run the golden set against the real model, N times, and score every answer .
 
     uv run python -m evals.run_evals --runs 3              # smoke set, 3 runs (what the demo uses)
     uv run python -m evals.run_evals --set full --runs 1   # everything

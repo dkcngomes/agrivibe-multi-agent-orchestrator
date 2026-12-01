@@ -59,7 +59,9 @@ class AgriVibeState(AgentState):
     requirements: NotRequired[Requirements]
     findings: Annotated[dict[str, Finding], merge_findings]
 
-
+# Remember_the_farm is @dynamic_prompt middleware. 
+# Before each model call it looks up this user_id in the store and adds the farmer's saved field 
+# to the system prompt, so a new conversation already knows it.
 @dynamic_prompt
 async def remember_the_farm(request: ModelRequest[FarmerContext]) -> str:
     """Adds the farmer's saved field, from the store, to the orchestrator's system prompt.
