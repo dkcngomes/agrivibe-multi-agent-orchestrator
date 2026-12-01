@@ -102,6 +102,7 @@ def build_chat_service(
     # It searches the same way POST /search does: vector search, then the cross-encoder.
     knowledge_agent = build_fieldoracle_agent(model, get_vector_store(), k=settings.search_k, reranker=get_reranker())
     advisory_agent = build_advisory_agent(model)
+
     orchestrator = build_orchestrator(
         model,
         fieldsat,
@@ -115,8 +116,6 @@ def build_chat_service(
     #Pass Tracer as callback to ChatService so that it can be used in the orchestrator and specialists
     return ChatService(orchestrator, threads, get_tracer()) 
     
-
-
 def get_chat_service(request: Request) -> ChatService:
     """Returns the chat service the lifespan built at startup."""
     return request.app.state.chat_service

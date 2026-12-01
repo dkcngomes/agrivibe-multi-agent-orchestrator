@@ -57,12 +57,15 @@ class Settings(BaseSettings):
 
     # guardrails (core/guardrails.py). GUARDRAILS=false switches them all off, for the before/after demo.
     guardrails: bool = True
+
     # Input moderation calls OpenAI's Moderations endpoint. MODERATION=false skips it, for example when the
     # API key is not allowed to call it (HTTP 403), rather than recording "moderation_unavailable" on every turn.
     moderation: bool = True
     moderation_model: str = "omni-moderation-latest"
+
     # Output check: a fertiliser dose above this, per application, is withheld. A demo value, not agronomy advice.
     max_dose_kg_per_ha: int = 150
+    
     # Limits per chat turn, so a confused orchestrator cannot loop and burn tokens.
     max_model_calls: int = 12
     max_tool_calls: int = 10
