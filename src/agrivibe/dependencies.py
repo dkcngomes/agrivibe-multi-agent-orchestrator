@@ -112,7 +112,9 @@ def build_chat_service(
         checkpointer=checkpointer,
         store=store,
     )
-    return ChatService(orchestrator, threads, get_tracer())
+    #Pass Tracer as callback to ChatService so that it can be used in the orchestrator and specialists
+    return ChatService(orchestrator, threads, get_tracer()) 
+    
 
 
 def get_chat_service(request: Request) -> ChatService:

@@ -24,6 +24,10 @@ def create_langfuse(settings: Settings) -> Langfuse | None:
         mask=lambda *, data, **_: redact_phones(data),
     )
 
+# Create one CallbackHandler and pass it in the run's config. '
+# LangChain gives the callbacks to everything that runs inside that run,
+# including the specialists the orchestrator's tools invoke, 
+# so one chat turn becomes one trace with each specialist nested under its tool.
 def create_tracer(settings: Settings) -> CallbackHandler | None:
     """Creates the Langfuse callback handler, or None when the Langfuse keys are not set.
 
@@ -48,7 +52,10 @@ def create_tracer(settings: Settings) -> CallbackHandler | None:
     )
     return CallbackHandler(public_key=settings.langfuse_public_key)
 
-
+# run_config builds the run's config. It names the trace (chat or ask), 
+# sets the thread_id as the Langfuse session, 
+# so all turns of one conversation are grouped, 
+# and sets the farmer's user_id as the trace's user.
 def run_config(
     name: str, thread_id: str, tracer: BaseCallbackHandler | None, user_id: str | None = None
 ) -> RunnableConfig:

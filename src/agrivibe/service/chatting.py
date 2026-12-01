@@ -76,6 +76,8 @@ class ChatService:
         result = await self.orchestrator.ainvoke(
             # The empty findings clear the last question's evidence (see merge_findings).
             {"messages": [{"role": "user", "content": message}], "findings": {}},
+            
+            # Write the LangFuse Logging 
             run_config("chat", thread_id, self.tracer, farmer_id),
             context=FarmerContext(user_id=farmer_id),
         )

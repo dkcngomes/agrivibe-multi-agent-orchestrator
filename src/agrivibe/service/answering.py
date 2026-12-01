@@ -107,6 +107,7 @@ class AnswerService:
         thread_id = thread_id or str(uuid4())
         result = self.rag_agent.invoke(
             {"messages": [{"role": "user", "content": question}]},
+            # Write the LangFuse Logging 
             run_config("ask", thread_id, self.tracer),
         )
         answer: CitedAnswer = result["structured_response"]
