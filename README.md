@@ -162,3 +162,5 @@ uv run pytest
 ```
 
 Most tests use fakes and do not need API keys. Thread and chat persistence tests require a PostgreSQL database; set `TEST_DATABASE_URL` to an empty test database to run them. Those tests clear the test database's AgriVibe farmer rows.
+
+# Startup : uv run fastapi dev
