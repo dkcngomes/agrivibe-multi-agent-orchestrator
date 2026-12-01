@@ -8,7 +8,7 @@ from agrivibe.config import Settings
 
 logger = logging.getLogger(__name__)
 
-
+# The cross-encoder
 class Reranker:
     """A cross-encoder that scores how well each chunk answers a query.
 

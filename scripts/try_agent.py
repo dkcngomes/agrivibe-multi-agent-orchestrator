@@ -6,7 +6,7 @@ Year : 2026
 
 """Run one specialist agent from the terminal, before the API uses it.
 
-Start FieldSat first, in your Level 6 Lesson 3 repo:
+Start FieldSat MCP first, in your repo:
     uv run fieldsat --demo --transport http --port 8001
 
 Then, in this repo:
