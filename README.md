@@ -272,8 +272,9 @@ a chunk by how many words of the query it contains.
 
 ### Step 08 · FieldSat tools over MCP
 
-The Weather and Farm Context agents read field evidence from FieldSat, the MCP server you
-built in Level 6 Lesson 3. This app never imports FieldSat's code. `core/mcp.py` asks the
+The Weather and Farm Context agents read field evidence from AgrivibeMCP.
+
+This app never imports FieldSat's code. `core/mcp.py` asks the
 server for its tools with `MCPAdapter` (from `langchain[mcp]`) and gets back ordinary
 LangChain tools, with the names, descriptions and argument schemas the server published.
 `pick_tools` gives each agent only the tools it needs.
