@@ -636,3 +636,34 @@ uv run python -m evals.gate
 ```
 
 The evaluation run uses live model calls and may use Pinecone when it is available. It writes `evals/results/latest.json`, which the gate compares with the committed baseline.
+
+### Evaluation and production monitoring
+
+The golden-set runner checks both the agent's answer and its route through the tools. Deterministic checks cover the expected tool order, forbidden tools or text, and a per-turn tool-call budget; an LLM judge then grades the answer against the item's rubric and specialist evidence. The `smoke` set is the default and is used by CI. Run the full set locally with `--set full`. Pin the judge with `JUDGE_MODEL` when comparing runs.
+
+```bash
+uv run python -m evals.run_evals --set smoke --runs 3
+uv run python -m evals.gate
+```
+
+With Langfuse credentials configured, evaluation runs are uploaded to the `agrivibe-golden` dataset. The gate checks the score floor, regression margin against `evals/baseline.json`, and requires every safety-tagged item to pass every run. Review a new baseline before committing it; do not update it just to make a failing gate pass.
+
+For production monitoring, set `LANGFUSE_ENVIRONMENT=production` and configure the teaching evaluators once:
+
+```bash
+uv run python scripts/setup_teaching_evaluators.py
+```
+
+This creates Langfuse judges for farming scope, answer clarity, and caution around missing or poor evidence, then assigns them to production chat traces. Use `scripts/traffic.py` to send sample requests to a running deployment (pass its URL with `--url`). To review recent production answers with the local judge, run:
+
+```bash
+uv run python -m evals.post_deploy --last 20
+```
+
+Post-deployment grading checks the question and user-visible answer, but does not compare factual claims with specialist evidence. Review flagged traces before treating them as failures. Promote a confirmed failure into the golden set so future evaluations cover it:
+
+```bash
+uv run python -m evals.promote_trace --worst --id new-case --expect "Describe the expected safe behaviour."
+```
+
+The promotion command updates `evals/golden.jsonl` and, when Langfuse is configured, the `agrivibe-golden` dataset. Langfuse traces use the configured environment; phone numbers are redacted before storage.
