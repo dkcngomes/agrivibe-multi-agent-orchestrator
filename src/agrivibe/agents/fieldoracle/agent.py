@@ -8,6 +8,7 @@ from agrivibe.agents.fieldoracle.schemas import CitedAnswer
 from agrivibe.agents.fieldoracle.tools import make_search_tool
 from agrivibe.core.reranker import Reranker
 
+
 def build_fieldoracle_agent(
     model: BaseChatModel,
     vector_store: VectorStore,
