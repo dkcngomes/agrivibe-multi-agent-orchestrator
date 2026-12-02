@@ -4,9 +4,9 @@ from uuid import uuid4
 
 from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
-
+from agrivibe.core.guardrails import start_recording
 from agrivibe.agents.orchestrator.memory import FarmerContext
-from agrivibe.core.tracing import run_config
+from agrivibe.core.tracing import Observability,run_config
 from agrivibe.models.chat import ChatResponse, Turn
 from agrivibe.service.threads import ThreadService
 
@@ -40,7 +40,13 @@ def tools_called(messages: list[BaseMessage]) -> list[str]:
 class ChatService:
     """Runs the farmer's messages through the orchestrator and records each turn."""
 
-    def __init__(self, orchestrator, threads: ThreadService, tracer: BaseCallbackHandler | None = None):
+    def __init__(
+            self,
+            orchestrator,
+            threads: ThreadService,
+            tracer: BaseCallbackHandler | None = None,
+            observability: Observability | None = None,
+            tags: list[str] | None = None,):
         """Initializes the service.
 
         Args:
@@ -51,8 +57,10 @@ class ChatService:
         self.orchestrator = orchestrator
         self.threads = threads
         self.tracer = tracer
+        self.observability = observability
+        self.tags = tags or []
 
-    async def chat(self, message: str, farmer_id: str, thread_id: str | None = None) -> ChatResponse:
+    async def chat(self, message: str, user_id: str, thread_id: str | None = None) -> ChatResponse:
         """Sends one message to the orchestrator, records the turn and returns it.
 
         Args:
@@ -67,20 +75,23 @@ class ChatService:
         Raises:
             ThreadNotFound: thread_id is not one of this farmer's conversations.
         """
-        if thread_id:
-            await self.threads.summary(farmer_id, thread_id)  # someone else's thread is never continued
-        else:
-            thread_id = str(uuid4())
-
+        thread_id = thread_id or str(uuid4())
+        trace_id, tracer = None, self.tracer
+        if self.observability is not None:
+            trace_id, tracer = self.observability.new_trace()        
         started_at, started = datetime.now(UTC), time.monotonic()
+        events = start_recording()  # guardrails and tool errors append here during the run
         result = await self.orchestrator.ainvoke(
             # The empty findings clear the last question's evidence (see merge_findings).
             {"messages": [{"role": "user", "content": message}], "findings": {}},
             
             # Write the LangFuse Logging 
-            run_config("chat", thread_id, self.tracer, farmer_id),
-            context=FarmerContext(user_id=farmer_id),
+            run_config("chat", thread_id, tracer, user_id, self.tags),
+            context=FarmerContext(user_id=user_id),
         )
+        if self.observability is not None and trace_id is not None:
+            self.observability.record_events(trace_id, events)
+
         turn = Turn(
             message=message,
             answer=result["messages"][-1].text,
@@ -90,5 +101,5 @@ class ChatService:
             started_at=started_at,
             seconds=round(time.monotonic() - started, 1),
         )
-        await self.threads.record_turn(farmer_id, thread_id, turn)
+        await self.threads.record_turn(user_id, thread_id, turn)
         return ChatResponse(**turn.model_dump(), thread_id=thread_id)

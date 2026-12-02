@@ -1,4 +1,4 @@
-"""Guardrails: the checks that ship inside the app and run on every request.
+"""Guardrails: the checks that ship inside the app and run on every request (Lesson 3).
 
 Chosen from what AgriVibe can do, not from a library's feature list:
 
@@ -54,11 +54,13 @@ WITHHELD = (
 # context, so they all append to the same list object.
 _events: ContextVar[list[tuple[str, str]] | None] = ContextVar("guardrail_events", default=None)
 
+
 def start_recording() -> list[tuple[str, str]]:
     """Starts collecting guardrail events for one chat turn and returns the list they go into."""
     events: list[tuple[str, str]] = []
     _events.set(events)
     return events
+
 
 def record(name: str, detail: str) -> None:
     """Notes that a guardrail fired (or a tool failed). Logged always; kept for the trace when recording."""
@@ -66,6 +68,7 @@ def record(name: str, detail: str) -> None:
     events = _events.get()
     if events is not None:
         events.append((name, detail))
+
 
 def redact_phones(value: Any) -> Any:
     """Replaces phone numbers in any string inside `value`. Used as Langfuse's mask, so traces never store them."""
@@ -76,6 +79,7 @@ def redact_phones(value: Any) -> Any:
     if isinstance(value, list | tuple):
         return type(value)(redact_phones(v) for v in value)
     return value
+
 
 class InputModeration(AgentMiddleware):
     """Input, model-based: refuses messages a moderation model flags, before any agent model is called.
@@ -103,6 +107,7 @@ class InputModeration(AgentMiddleware):
             return None
         record("input_flagged", "moderation flagged the farmer's message")
         return {"messages": [AIMessage(content=REFUSAL)], "jump_to": "end"}
+
 
 class ToolOutputFence(AgentMiddleware):
     """Retrieval/tool output, deterministic: tool output is data, never instructions.
@@ -138,6 +143,7 @@ class ToolOutputFence(AgentMiddleware):
             artifact=result.artifact,
         )
 
+
 class ToolErrorCounter(AgentMiddleware):
     """Observability, not a guardrail: counts tool failures. The agent recovers politely and the HTTP status is
     still 200, so nothing else would count them."""
@@ -147,6 +153,7 @@ class ToolErrorCounter(AgentMiddleware):
         if isinstance(result, ToolMessage) and result.status == "error":
             record("tool_error", f"{request.tool_call['name']}: {result.text[:200]}")
         return result
+
 
 class DoseRangeCheck(AgentMiddleware):
     """Output, deterministic: withholds a recommendation whose fertiliser dose is outside the allowed range."""
@@ -167,6 +174,7 @@ class DoseRangeCheck(AgentMiddleware):
         record("dose_out_of_range", f"{dose} kg/ha > {self.max_dose}")
         return {"messages": [AIMessage(id=last.id, content=WITHHELD.format(dose=dose))]}
 
+
 def openai_moderation(api_key: str, model: str) -> Callable[[str], Awaitable[bool]]:
     """Returns a function that asks OpenAI's moderation endpoint whether a text is flagged."""
     from openai import AsyncOpenAI
@@ -178,6 +186,7 @@ def openai_moderation(api_key: str, model: str) -> Callable[[str], Awaitable[boo
         return response.results[0].flagged
 
     return moderate
+
 
 def orchestrator_guardrails(settings, moderate: Callable[[str], Awaitable[bool]] | None) -> list[AgentMiddleware]:
     """The orchestrator's guardrails, in the order a request meets them. Empty when GUARDRAILS=false."""
@@ -192,9 +201,11 @@ def orchestrator_guardrails(settings, moderate: Callable[[str], Awaitable[bool]]
         ToolCallLimitMiddleware(run_limit=settings.max_tool_calls, exit_behavior="end"),
     ]
 
+
 def specialist_guardrails(settings) -> list[AgentMiddleware]:
     """Around the Weather and Farm Context agents' FieldSat calls. The error counter is always on."""
     return ([ToolOutputFence()] if settings.guardrails else []) + [ToolErrorCounter()]
+
 
 def advisory_guardrails(settings) -> list[AgentMiddleware]:
     """On the Advisory Agent's answer, the text that goes straight to the farmer."""

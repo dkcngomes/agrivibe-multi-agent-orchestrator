@@ -8,13 +8,13 @@ from agrivibe.agents.fieldoracle.schemas import CitedAnswer
 from agrivibe.agents.fieldoracle.tools import make_search_tool
 from agrivibe.core.reranker import Reranker
 
-
 def build_fieldoracle_agent(
     model: BaseChatModel,
     vector_store: VectorStore,
     k: int = 4,
     checkpointer: Checkpointer = None,
     reranker: Reranker | None = None,
+    middleware=(),
 ):
     """Builds the RAG agent: a search tool plus a cited, structured answer.
 
@@ -35,6 +35,7 @@ def build_fieldoracle_agent(
         tools=[make_search_tool(vector_store, k, reranker)],
         system_prompt=SYSTEM_PROMPT,
         response_format=CitedAnswer,
+        middleware=list(middleware),
         checkpointer=checkpointer,
         name="FieldOracle",
     )

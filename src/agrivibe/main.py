@@ -43,7 +43,7 @@ async def lifespan(app: FastAPI):
         await app.state.thread_service.add_farmer(Farmer(id=settings.farmer_id, name=settings.farmer_name))
 
         app.state.chat_service = build_chat_service(
-            settings, fieldsat, db.checkpointer, db.store, app.state.thread_service
+            settings, fieldsat, db.checkpointer, db.store,app.state.thread_service
         )
         yield
 
