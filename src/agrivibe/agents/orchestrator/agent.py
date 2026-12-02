@@ -18,6 +18,7 @@ def build_orchestrator(
     advisory_agent,
     checkpointer: Checkpointer = None,
     store: BaseStore | None = None,
+    guardrails=(),
 ):
     """Builds the orchestrator: the one agent the farmer talks to.
 
@@ -48,7 +49,7 @@ def build_orchestrator(
         model,
         tools=tools,
         system_prompt=fieldsat.prompt(SYSTEM_PROMPT),
-        middleware=[remember_the_farm],
+        middleware=[*guardrails, remember_the_farm],
         state_schema=AgriVibeState,
         context_schema=FarmerContext,
         checkpointer=checkpointer,

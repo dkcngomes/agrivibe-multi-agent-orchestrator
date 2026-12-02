@@ -6,7 +6,7 @@ from agrivibe.agents.fieldsat import FieldContext, FieldSatReport
 from agrivibe.core.mcp import FieldSat, pick_tools
 
 
-def build_farm_context_agent(model: BaseChatModel, fieldsat: FieldSat):
+def build_farm_context_agent(model: BaseChatModel, fieldsat: FieldSat, guardrails=()):
     """Builds the Farm Context Agent: satellite field health for one field, from FieldSat.
 
     Args:
@@ -22,7 +22,7 @@ def build_farm_context_agent(model: BaseChatModel, fieldsat: FieldSat):
         model,
         tools=pick_tools(fieldsat.tools, "get_satellite_analysis"),
         system_prompt=fieldsat.prompt(SYSTEM_PROMPT),
-        middleware=[FieldSatReport()],
+        middleware=[*guardrails, FieldSatReport()],  # guardrails wrap the FieldSat calls
         context_schema=FieldContext,
         name="farm_context_agent",
     )
