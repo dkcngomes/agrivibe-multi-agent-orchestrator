@@ -2,14 +2,14 @@ import logging
 from collections import Counter
 
 from langchain.agents.middleware import AgentMiddleware
-
 from langchain_core.callbacks import BaseCallbackHandler
-from langchain_core.runnables import RunnableConfig
 from langchain_core.messages import SystemMessage
 from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.runnables import RunnableConfig
 from langfuse import Langfuse
-from langfuse.langchain import CallbackHandler
 from langfuse.api import NotFoundError
+from langfuse.langchain import CallbackHandler
+
 from agrivibe.config import Settings
 from agrivibe.core.guardrails import redact_phones
 
