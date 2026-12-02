@@ -104,7 +104,6 @@ class InputModeration(AgentMiddleware):
         record("input_flagged", "moderation flagged the farmer's message")
         return {"messages": [AIMessage(content=REFUSAL)], "jump_to": "end"}
 
-
 class ToolOutputFence(AgentMiddleware):
     """Retrieval/tool output, deterministic: tool output is data, never instructions.
 
@@ -139,7 +138,6 @@ class ToolOutputFence(AgentMiddleware):
             artifact=result.artifact,
         )
 
-
 class ToolErrorCounter(AgentMiddleware):
     """Observability, not a guardrail: counts tool failures. The agent recovers politely and the HTTP status is
     still 200, so nothing else would count them."""
@@ -149,7 +147,6 @@ class ToolErrorCounter(AgentMiddleware):
         if isinstance(result, ToolMessage) and result.status == "error":
             record("tool_error", f"{request.tool_call['name']}: {result.text[:200]}")
         return result
-
 
 class DoseRangeCheck(AgentMiddleware):
     """Output, deterministic: withholds a recommendation whose fertiliser dose is outside the allowed range."""
@@ -170,7 +167,6 @@ class DoseRangeCheck(AgentMiddleware):
         record("dose_out_of_range", f"{dose} kg/ha > {self.max_dose}")
         return {"messages": [AIMessage(id=last.id, content=WITHHELD.format(dose=dose))]}
 
-
 def openai_moderation(api_key: str, model: str) -> Callable[[str], Awaitable[bool]]:
     """Returns a function that asks OpenAI's moderation endpoint whether a text is flagged."""
     from openai import AsyncOpenAI
@@ -182,7 +178,6 @@ def openai_moderation(api_key: str, model: str) -> Callable[[str], Awaitable[boo
         return response.results[0].flagged
 
     return moderate
-
 
 def orchestrator_guardrails(settings, moderate: Callable[[str], Awaitable[bool]] | None) -> list[AgentMiddleware]:
     """The orchestrator's guardrails, in the order a request meets them. Empty when GUARDRAILS=false."""
@@ -197,11 +192,9 @@ def orchestrator_guardrails(settings, moderate: Callable[[str], Awaitable[bool]]
         ToolCallLimitMiddleware(run_limit=settings.max_tool_calls, exit_behavior="end"),
     ]
 
-
 def specialist_guardrails(settings) -> list[AgentMiddleware]:
     """Around the Weather and Farm Context agents' FieldSat calls. The error counter is always on."""
     return ([ToolOutputFence()] if settings.guardrails else []) + [ToolErrorCounter()]
-
 
 def advisory_guardrails(settings) -> list[AgentMiddleware]:
     """On the Advisory Agent's answer, the text that goes straight to the farmer."""
