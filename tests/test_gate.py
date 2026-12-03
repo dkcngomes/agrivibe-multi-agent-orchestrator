@@ -1,3 +1,9 @@
+"""
+Project : AgriVibes MCP Multi Agent Orchestration
+Maintained By : D.K.C.N Gomes
+Year : 2026
+"""
+
 """The eval gate's rules (Lesson 3). Pure logic, so it gets an ordinary unit test."""
 
 from evals.gate import decide

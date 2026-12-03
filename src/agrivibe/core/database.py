@@ -1,3 +1,9 @@
+"""
+Project : AgriVibes MCP Multi Agent Orchestration
+Maintained By : D.K.C.N Gomes
+Year : 2026
+"""
+
 """Postgres: AgriVibe's own tables, and where the orchestrator's checkpointer and store keep theirs.
 
 - Our tables (schema.sql): farmers, threads and turns, which ThreadService reads and writes with SQL.

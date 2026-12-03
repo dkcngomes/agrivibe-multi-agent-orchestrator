@@ -1,3 +1,11 @@
+"""
+Project : AgriVibes MCP Multi Agent Orchestration
+Maintained By : D.K.C.N Gomes
+Year : 2026
+"""
+
+from __future__ import annotations  # list[...] below means the builtin, not ThreadService.list
+
 """The farmer's conversations, in AgriVibe's own tables (core/schema.sql):
 
     farmers ──< threads ──< turns
@@ -10,8 +18,6 @@ findings on every new message, so this is the only record of past evidence.
 The orchestrator's own state lives in LangGraph's tables, beside these: the checkpointer keeps each
 thread's messages so a conversation can continue, and the store keeps what it remembers about the farmer.
 """
-
-from __future__ import annotations  # list[...] below means the builtin, not ThreadService.list
 
 from typing import Any
 from uuid import UUID

@@ -1,3 +1,9 @@
+"""
+Project : AgriVibes MCP Multi Agent Orchestration
+Maintained By : D.K.C.N Gomes
+Year : 2026
+"""
+
 """What an eval runs: the real agents and the real model, in a frozen world.
 
 "Freeze the world, vary the model": FieldSat is the in-process fake from tests/fakes.py, with fixed numbers and

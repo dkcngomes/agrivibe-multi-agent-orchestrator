@@ -1,3 +1,9 @@
+"""
+Project : AgriVibes MCP Multi Agent Orchestration
+Maintained By : D.K.C.N Gomes
+Year : 2026
+"""
+
 """The LLM-as-judge . One narrow question per call, pass/fail plus a reason, structured output.
 
 Treat the judge like any other model: pin it (JUDGE_MODEL), keep the rubric narrow, and check it against

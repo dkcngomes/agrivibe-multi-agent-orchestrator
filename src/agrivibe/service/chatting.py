@@ -1,3 +1,9 @@
+"""
+Project : AgriVibes MCP Multi Agent Orchestration
+Maintained By : D.K.C.N Gomes
+Year : 2026
+"""
+
 import time
 from datetime import UTC, datetime
 from uuid import uuid4
@@ -76,15 +82,15 @@ class ChatService:
         Raises:
             ThreadNotFound: thread_id is not one of this farmer's conversations.
         """
-        thread_id = thread_id or str(uuid4())
-        trace_id, tracer = None, self.tracer
-        if self.observability is not None:
-            trace_id, tracer = self.observability.new_trace()        
+        thread_id = thread_id or str(uuid4()) #Check if the chat request has a thread_id, if not create a new one
+        trace_id, tracer = None, self.tracer 
+        if self.observability is not None: 
+            trace_id, tracer = self.observability.new_trace()  # setting up the trace_id and tracer for observability if it's enabled       
         started_at, started = datetime.now(UTC), time.monotonic()
         events = start_recording()  # guardrails and tool errors append here during the run
         result = await self.orchestrator.ainvoke(
             # The empty findings clear the last question's evidence (see merge_findings).
-            {"messages": [{"role": "user", "content": message}], "findings": {}},
+            {"messages": [{"role": "user", "content": message}], "findings": {}}, 
             
             # Write the LangFuse Logging 
             run_config("chat", thread_id, tracer, user_id, self.tags),

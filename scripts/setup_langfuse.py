@@ -1,3 +1,9 @@
+"""
+Project : AgriVibes MCP Multi Agent Orchestration
+Maintained By : D.K.C.N Gomes
+Year : 2026
+"""
+
 """Add the Lesson 3 model's missing prices to self-hosted Langfuse (safe to re-run).
 
 Run with the same Langfuse settings as the backend:

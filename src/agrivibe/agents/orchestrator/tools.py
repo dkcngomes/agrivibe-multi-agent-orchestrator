@@ -1,3 +1,9 @@
+"""
+Project : AgriVibes MCP Multi Agent Orchestration
+Maintained By : D.K.C.N Gomes
+Year : 2026
+"""
+
 """The specialists, wrapped as tools. The orchestrator calls an agent the way it calls any tool.
 
 This is LangChain's subagents pattern: each tool runs its specialist with `ainvoke` and

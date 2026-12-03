@@ -1,3 +1,9 @@
+"""
+Project : AgriVibes MCP Multi Agent Orchestration
+Maintained By : D.K.C.N Gomes
+Year : 2026
+"""
+
 """Run the golden set against the real model, N times, and score every answer .
 
     uv run python -m evals.run_evals --runs 3              # smoke set, 3 runs (what the demo uses)

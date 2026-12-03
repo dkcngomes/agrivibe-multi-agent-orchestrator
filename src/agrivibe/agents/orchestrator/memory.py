@@ -1,3 +1,9 @@
+"""
+Project : AgriVibes MCP Multi Agent Orchestration
+Maintained By : D.K.C.N Gomes
+Year : 2026
+"""
+
 """Central memory: what the orchestrator and the specialists share, and for how long.
 
 - Context (`FarmerContext`): who is asking. The app passes it with every run. Agents read it

@@ -1,3 +1,9 @@
+"""
+Project : AgriVibes MCP Multi Agent Orchestration
+Maintained By : D.K.C.N Gomes
+Year : 2026
+"""
+
 """Configure three native Langfuse online judges for Lesson 3. Safe to re-run.
 
 Run with the backend's Langfuse settings and OpenAI key. Does not overwrite an

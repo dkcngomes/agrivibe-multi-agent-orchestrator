@@ -1,3 +1,9 @@
+"""
+Project : AgriVibes MCP Multi Agent Orchestration
+Maintained By : D.K.C.N Gomes
+Year : 2026
+"""
+
 """Play twenty farmers: send a mix of real-looking questions to a running AgriVibe (Lesson 3, post-deployment).
 
     uv run python scripts/traffic.py --url http://localhost:8200

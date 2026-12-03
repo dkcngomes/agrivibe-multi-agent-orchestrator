@@ -1,3 +1,9 @@
+"""
+Project : AgriVibes MCP Multi Agent Orchestration
+Maintained By : D.K.C.N Gomes
+Year : 2026
+"""
+
 """Tier 2, trajectory tests (Lesson 3): with scripted model turns, check the PATH the orchestrator took.
 
 The model's decisions are scripted, so these tests prove the graph wires the path correctly and that our
