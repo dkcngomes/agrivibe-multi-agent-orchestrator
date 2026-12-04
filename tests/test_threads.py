@@ -5,8 +5,8 @@ Year : 2026
 """
 
 import psycopg
-from psycopg.types.json import Jsonb
 from langchain_core.messages import AIMessage
+from psycopg.types.json import Jsonb
 
 from tests.conftest import TEST_DATABASE_URL
 from tests.test_chat import FIELD_STATE, REQUIREMENTS, as_farmer, calls, chat, use_orchestrator

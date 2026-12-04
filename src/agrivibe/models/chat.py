@@ -11,8 +11,6 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from agrivibe.models.knowledge import Source
-
 
 class ChatRequest(BaseModel):
     """A message from the farmer to AgriVibe.
