@@ -38,10 +38,6 @@ class Finding(BaseModel):
             "or ndvi_change_percentage. knowledge: found and citations. Empty if the specialist or its tool failed."
         )
     )
-    sources: list[Source] = Field(
-        default_factory=list,
-        description="knowledge only: every passage the answer cites, with its file, page, text and rerank score.",
-    )
 
 
 class Turn(BaseModel):
@@ -49,6 +45,10 @@ class Turn(BaseModel):
 
     message: str
     answer: str
+    guardrails: list[str] = Field(
+        default_factory=list,
+        description="Guardrails or tool-error checks that fired during this turn.",
+    )
     tools_called: list[str] = Field(
         description="Every tool the orchestrator called for this message, in order. The specialists are the ask_* tools."
     )

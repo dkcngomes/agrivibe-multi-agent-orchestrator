@@ -10,8 +10,9 @@ from agrivibe.agents.fieldoracle import build_fieldoracle_agent
 from agrivibe.agents.orchestrator import build_orchestrator
 from agrivibe.agents.weather import build_weather_agent
 from agrivibe.core.guardrails import advisory_guardrails, orchestrator_guardrails, specialist_guardrails
-from agrivibe.dependencies import get_chat_service
+from agrivibe.dependencies import current_farmer, get_chat_service, get_thread_service
 from agrivibe.main import app
+from agrivibe.models.farmer import Farmer
 from agrivibe.service.chatting import ChatService
 from tests.conftest import upload
 from tests.fakes import FakeThreadService, ScriptedChatModel, load_fake_fieldsat
@@ -51,13 +52,20 @@ def use_orchestrator(vector_store, settings=None, moderate=None, **replies):
         store=InMemoryStore(),
         guardrails=orchestrator_guardrails(settings, moderate) if settings else [],
     )
-    service = ChatService(agent, FakeThreadService())
+    service = ChatService(agent, FakeThreadService(getattr(agent, "checkpointer", None)))
     app.dependency_overrides[get_chat_service] = lambda: service
+    app.dependency_overrides[get_thread_service] = lambda: service.threads
     return agent, models
 
 
 def chat(client, message, user_id="farmer-001", thread_id=None):
+    app.dependency_overrides[current_farmer] = lambda: Farmer(id=user_id, name="Test Farmer")
     return client.post("/chat", json={"message": message, "user_id": user_id, "thread_id": thread_id}).json()
+
+
+def as_farmer(farmer_id, name="Test Farmer"):
+    """Makes a test request come from one explicit server-side farmer identity."""
+    app.dependency_overrides[current_farmer] = lambda: Farmer(id=farmer_id, name=name)
 
 
 FIELD_STATE = {

@@ -22,7 +22,6 @@ def orchestrator_tool_names(agent) -> set[str]:
 
 def test_orchestrator_only_has_allowed_tools(vector_store):
     agent, _ = use_orchestrator(vector_store)
-
     assert orchestrator_tool_names(agent) == ALLOWED
 
 

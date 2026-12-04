@@ -2,18 +2,35 @@ import os
 from pathlib import Path
 
 import pytest
+import psycopg
 from fastapi.testclient import TestClient
+from dotenv import dotenv_values
 
 # Settings need both keys to exist. The fakes below mean neither is ever used.
 os.environ.setdefault("OPENAI_API_KEY", "test-key")
 os.environ.setdefault("PINECONE_API_KEY", "test-key")
+os.environ.setdefault("DATABASE_URL", "postgresql://test:test@localhost/test")
+
+TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL") or dotenv_values(".env").get("TEST_DATABASE_URL")
+if not TEST_DATABASE_URL:
+    TEST_DATABASE_URL = os.environ["DATABASE_URL"]
 
 from agrivibe.dependencies import get_knowledge_service
+from agrivibe.core.database import SCHEMA
 from agrivibe.main import app
 from agrivibe.service.knowledge import KnowledgeService
 from tests.fakes import FakeVectorStore
 
 SAMPLES = Path(__file__).parent.parent / "samples"
+
+
+@pytest.fixture(scope="session", autouse=True)
+def test_database_schema():
+    with psycopg.connect(TEST_DATABASE_URL) as conn:
+        conn.execute(SCHEMA, prepare=False)
+        conn.execute("DELETE FROM turns")
+        conn.execute("DELETE FROM threads")
+        conn.execute("DELETE FROM farmers")
 
 
 @pytest.fixture

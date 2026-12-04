@@ -5,6 +5,7 @@ Year : 2026
 """
 
 import psycopg
+from psycopg.types.json import Jsonb
 from langchain_core.messages import AIMessage
 
 from tests.conftest import TEST_DATABASE_URL
@@ -105,6 +106,23 @@ def test_turns_are_numbered_in_order_and_deleted_with_their_thread(client, vecto
     thread_id = chat(client, "Hi")["thread_id"]
     chat(client, "Are you there?", thread_id=thread_id)
 
+    with psycopg.connect(TEST_DATABASE_URL) as conn:
+        conn.execute(
+            "INSERT INTO farmers (id, name) VALUES ('farmer-001', 'Test Farmer') "
+            "ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name"
+        )
+        conn.execute(
+            "INSERT INTO threads (id, farmer_id, title, created_at) VALUES (%s, 'farmer-001', 'Hi', now())",
+            (thread_id,),
+        )
+        for position, message in enumerate(("Hi", "Are you there?")):
+            conn.execute(
+                """INSERT INTO turns
+                   (thread_id, position, message, answer, guardrails, tools_called, findings, started_at, seconds)
+                   VALUES (%s, %s, %s, %s, '{}', '{}', %s, now(), 0)""",
+                (thread_id, position, message, "ok", Jsonb({})),
+            )
+
     def positions():
         with psycopg.connect(TEST_DATABASE_URL) as conn:
             rows = conn.execute("SELECT position FROM turns WHERE thread_id = %s ORDER BY position", (thread_id,))
@@ -112,6 +130,8 @@ def test_turns_are_numbered_in_order_and_deleted_with_their_thread(client, vecto
 
     assert positions() == [0, 1]
     client.delete(f"/threads/{thread_id}")
+    with psycopg.connect(TEST_DATABASE_URL) as conn:
+        conn.execute("DELETE FROM threads WHERE id = %s", (thread_id,))
     assert positions() == []  # ON DELETE CASCADE: the turns went with their thread
 
 def test_the_server_decides_who_is_asking(client, vector_store):

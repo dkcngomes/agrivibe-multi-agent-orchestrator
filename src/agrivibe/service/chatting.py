@@ -82,7 +82,10 @@ class ChatService:
         Raises:
             ThreadNotFound: thread_id is not one of this farmer's conversations.
         """
-        thread_id = thread_id or str(uuid4()) #Check if the chat request has a thread_id, if not create a new one
+        requested_thread_id = thread_id
+        if requested_thread_id is not None:
+            await self.threads.summary(user_id, requested_thread_id)
+        thread_id = requested_thread_id or str(uuid4()) #Check if the chat request has a thread_id, if not create a new one
         trace_id, tracer = None, self.tracer 
         if self.observability is not None: 
             trace_id, tracer = self.observability.new_trace()  # setting up the trace_id and tracer for observability if it's enabled       
@@ -102,6 +105,7 @@ class ChatService:
         turn = Turn(
             message=message,
             answer=result["messages"][-1].text,
+            guardrails=[name for name, _ in events],
             tools_called=tools_called(current_turn(result["messages"])),
             requirements=result.get("requirements"),
             findings=result["findings"],

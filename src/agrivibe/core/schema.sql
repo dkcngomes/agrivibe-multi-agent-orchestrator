@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS turns (
     position      integer NOT NULL,           -- 0, 1, 2… within the thread
     message       text NOT NULL,
     answer        text NOT NULL,
+    guardrails    text[] NOT NULL DEFAULT '{}',
     tools_called  text[] NOT NULL,
     requirements  jsonb,                      -- what the orchestrator saved: field_id, crop, problem, timeframe
     findings      jsonb NOT NULL,             -- each specialist's report, sources included, as the farmer saw it
@@ -36,3 +37,5 @@ CREATE TABLE IF NOT EXISTS turns (
     seconds       double precision NOT NULL,
     UNIQUE (thread_id, position)              -- also the index that reads a thread's turns in order
 );
+
+ALTER TABLE turns ADD COLUMN IF NOT EXISTS guardrails text[] NOT NULL DEFAULT '{}';

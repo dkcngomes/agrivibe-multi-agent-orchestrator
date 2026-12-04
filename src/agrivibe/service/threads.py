@@ -109,7 +109,7 @@ class ThreadService:
         """
         summary = await self.summary(farmer_id, thread_id)
         rows = await self._all(
-            """SELECT message, answer, tools_called, requirements, findings, started_at, seconds
+            """SELECT message, answer, guardrails, tools_called, requirements, findings, started_at, seconds
                FROM turns WHERE thread_id = %s ORDER BY position""",
             (thread_key(thread_id),),
         )
@@ -140,14 +140,15 @@ class ThreadService:
                 raise ThreadNotFound(thread_id)
             #INSERT INTO turns
             await conn.execute(
-                """INSERT INTO turns (thread_id, position, message, answer, tools_called, requirements, findings, started_at, seconds)
-                   SELECT %(thread)s, coalesce(max(position) + 1, 0), %(message)s, %(answer)s, %(tools)s,
+                """INSERT INTO turns (thread_id, position, message, answer, guardrails, tools_called, requirements, findings, started_at, seconds)
+                   SELECT %(thread)s, coalesce(max(position) + 1, 0), %(message)s, %(answer)s, %(guardrails)s, %(tools)s,
                           %(requirements)s, %(findings)s, %(started_at)s, %(seconds)s
                    FROM turns WHERE thread_id = %(thread)s""",
                 {
                     "thread": key,
                     "message": turn.message,
                     "answer": turn.answer,
+                    "guardrails": saved["guardrails"],
                     "tools": turn.tools_called,
                     "requirements": Jsonb(saved["requirements"]) if turn.requirements is not None else None,
                     "findings": Jsonb(saved["findings"]),

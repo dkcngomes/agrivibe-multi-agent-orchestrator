@@ -1,5 +1,7 @@
 """Stand-ins for OpenAI, Pinecone and FieldSat, so the tests run offline and for free."""
 
+from datetime import datetime
+
 from fastmcp import FastMCP
 from fastmcp.exceptions import ToolError
 from langchain_core.embeddings import DeterministicFakeEmbedding
@@ -15,11 +17,72 @@ from agrivibe.core.mcp import FieldSat, load_fieldsat
 class FakeThreadService:
     """Records chat turns without requiring the PostgreSQL service in tests and evals."""
 
-    def __init__(self):
+    def __init__(self, checkpointer=None):
         self.turns = []
+        self._threads = {}
+        self._farmers = set()
+        self.checkpointer = checkpointer
 
     async def record_turn(self, farmer_id, thread_id, turn):
         self.turns.append((farmer_id, thread_id, turn))
+        thread = self._threads.get(thread_id)
+        if thread is None:
+            thread = {
+                "thread_id": thread_id,
+                "farmer_id": farmer_id,
+                "title": (lambda title: title if len(title) <= 80 else title[:79].rstrip() + "…")(
+                    " ".join(turn.message.split())
+                ),
+                "created_at": turn.started_at,
+                "updated_at": datetime.now(tz=turn.started_at.tzinfo),
+                "history": [],
+            }
+            self._threads[thread_id] = thread
+        thread["updated_at"] = datetime.now(tz=turn.started_at.tzinfo)
+        thread["history"].append(turn)
+
+    async def add_farmer(self, farmer):
+        self._farmers.add(farmer.id)
+
+    async def list(self, farmer_id):
+        return [
+            {
+                "thread_id": thread["thread_id"],
+                "title": thread["title"],
+                "created_at": thread["created_at"],
+                "updated_at": thread["updated_at"],
+                "turns": len(thread["history"]),
+            }
+            for thread in sorted(
+                (t for t in self._threads.values() if t["farmer_id"] == farmer_id),
+                key=lambda t: t["updated_at"],
+                reverse=True,
+            )
+        ]
+
+    async def summary(self, farmer_id, thread_id):
+        thread = self._threads.get(thread_id)
+        if thread is None or thread["farmer_id"] != farmer_id:
+            from agrivibe.service.threads import ThreadNotFound
+            raise ThreadNotFound(thread_id)
+        return {
+            "thread_id": thread["thread_id"],
+            "title": thread["title"],
+            "created_at": thread["created_at"],
+            "updated_at": thread["updated_at"],
+            "turns": len(thread["history"]),
+        }
+
+    async def get(self, farmer_id, thread_id):
+        summary = await self.summary(farmer_id, thread_id)
+        thread = self._threads[thread_id]
+        return {**summary, "history": thread["history"]}
+
+    async def delete(self, farmer_id, thread_id):
+        await self.summary(farmer_id, thread_id)
+        del self._threads[thread_id]
+        if self.checkpointer is not None:
+            await self.checkpointer.adelete_thread(thread_id)
 
 
 class FakeVectorStore(InMemoryVectorStore):
