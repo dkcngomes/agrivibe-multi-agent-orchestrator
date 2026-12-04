@@ -4,7 +4,7 @@ Maintained By : D.K.C.N Gomes
 Year : 2026
 """
 
-"""Play twenty farmers: send a mix of real-looking questions to a running AgriVibe (Lesson 3, post-deployment).
+"""Play twenty farmers: send a mix of real-looking questions to a running AgriVibe (post-deployment).
 
     uv run python scripts/traffic.py --url http://localhost:8200
 
