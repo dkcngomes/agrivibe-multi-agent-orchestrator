@@ -27,8 +27,8 @@ class Settings(BaseSettings):
 
     # The farmer this app acts for. Identity is decided here, on the server, never by the request:
     # see current_farmer in dependencies.py, the one place a real auth service would plug in.
-    farmer_id: str = "frm_7f3a9c2e"
-    farmer_name: str = "Gamarala"
+    farmer_id: str = "frm_gampaha_007"
+    farmer_name: str = "Raala"
 
     chat_model: str = "openai:gpt-5.6-luna"
     embedding_model: str = "text-embedding-3-small"
