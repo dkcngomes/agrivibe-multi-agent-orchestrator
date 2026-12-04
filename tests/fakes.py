@@ -27,12 +27,13 @@ class FakeThreadService:
         self.turns.append((farmer_id, thread_id, turn))
         thread = self._threads.get(thread_id)
         if thread is None:
+            title = " ".join(turn.message.split())
+            if len(title) > 80:
+                title = title[:79].rstrip() + "…"
             thread = {
                 "thread_id": thread_id,
                 "farmer_id": farmer_id,
-                "title": (lambda title: title if len(title) <= 80 else title[:79].rstrip() + "…")(
-                    " ".join(turn.message.split())
-                ),
+                "title": title,
                 "created_at": turn.started_at,
                 "updated_at": datetime.now(tz=turn.started_at.tzinfo),
                 "history": [],

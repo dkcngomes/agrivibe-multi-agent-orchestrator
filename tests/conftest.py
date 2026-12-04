@@ -1,10 +1,10 @@
 import os
 from pathlib import Path
 
-import pytest
 import psycopg
-from fastapi.testclient import TestClient
+import pytest
 from dotenv import dotenv_values
+from fastapi.testclient import TestClient
 
 # Settings need both keys to exist. The fakes below mean neither is ever used.
 os.environ.setdefault("OPENAI_API_KEY", "test-key")
@@ -15,8 +15,8 @@ TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL") or dotenv_values(".env")
 if not TEST_DATABASE_URL:
     TEST_DATABASE_URL = os.environ["DATABASE_URL"]
 
-from agrivibe.dependencies import get_knowledge_service
 from agrivibe.core.database import SCHEMA
+from agrivibe.dependencies import get_knowledge_service
 from agrivibe.main import app
 from agrivibe.service.knowledge import KnowledgeService
 from tests.fakes import FakeVectorStore
