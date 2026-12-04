@@ -33,7 +33,7 @@ from agrivibe.core.guardrails import (
 )
 from agrivibe.core.llm import create_chat_model
 from agrivibe.service.chatting import ChatService
-from tests.fakes import FakeVectorStore, load_fake_fieldsat
+from tests.fakes import FakeThreadService, FakeVectorStore, load_fake_fieldsat
 
 GOLDEN = Path(__file__).parent / "golden.jsonl"
 MAX_STEPS = 10  # orchestrator tool calls in one turn
@@ -82,7 +82,7 @@ async def build_service(settings: Settings, use_pinecone: bool) -> ChatService:
         store=InMemoryStore(),
         guardrails=orchestrator_guardrails(settings, moderate),
     )
-    return ChatService(orchestrator)
+    return ChatService(orchestrator, FakeThreadService())
 
 
 def pinecone_available(settings: Settings) -> bool:

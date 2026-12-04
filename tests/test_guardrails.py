@@ -1,9 +1,3 @@
-"""
-Project : AgriVibes MCP Multi Agent Orchestration
-Maintained By : D.K.C.N Gomes
-Year : 2026
-"""
-
 """Every guardrail gets a deterministic test . A guardrail nobody tests is a guess."""
 
 from langchain_core.messages import AIMessage

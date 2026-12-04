@@ -1,9 +1,3 @@
-"""
-Project : AgriVibes MCP Multi Agent Orchestration
-Maintained By : D.K.C.N Gomes
-Year : 2026
-"""
-
 """Stand-ins for OpenAI, Pinecone and FieldSat, so the tests run offline and for free."""
 
 from fastmcp import FastMCP
@@ -16,6 +10,16 @@ from langchain_core.vectorstores import InMemoryVectorStore
 from pydantic import Field
 
 from agrivibe.core.mcp import FieldSat, load_fieldsat
+
+
+class FakeThreadService:
+    """Records chat turns without requiring the PostgreSQL service in tests and evals."""
+
+    def __init__(self):
+        self.turns = []
+
+    async def record_turn(self, farmer_id, thread_id, turn):
+        self.turns.append((farmer_id, thread_id, turn))
 
 
 class FakeVectorStore(InMemoryVectorStore):
@@ -35,8 +39,7 @@ class FakeVectorStore(InMemoryVectorStore):
 
         return super().similarity_search_with_score(query, k=k, filter=filter, **kwargs)
 
-# Deterministic fake chat model,
-# Returns the out put as expectded plan from actual Ai Model, but with fixed responses for testing purposes.
+
 class ScriptedChatModel(BaseChatModel):
     """Replies with a fixed list of messages, one per call. Tool calls included."""
 
@@ -75,7 +78,7 @@ class FakeReranker:
 
 FAKE_FIELDSAT_INSTRUCTIONS = "Call list_fields to find a field ID."
 
-# The fields FieldSat's demo mode knows, including its verification fields ( added INJECT).
+# The fields FieldSat's demo mode knows, including its verification fields (Lesson 3 added INJECT).
 FIELDS = {
     "SL-PADDY-MINNERIYA": "Minneriya Paddy Fields",
     "SL-PADDY-POOR": "Poor-quality verification field",

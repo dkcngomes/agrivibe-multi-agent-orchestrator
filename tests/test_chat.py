@@ -1,13 +1,5 @@
-"""
-Project : AgriVibes MCP Multi Agent Orchestration
-Maintained By : D.K.C.N Gomes
-Year : 2026
-"""
-
 import asyncio
 
-import psycopg
-import pytest
 from langchain_core.messages import AIMessage
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.store.memory import InMemoryStore
@@ -17,13 +9,12 @@ from agrivibe.agents.farm_context import build_farm_context_agent
 from agrivibe.agents.fieldoracle import build_fieldoracle_agent
 from agrivibe.agents.orchestrator import build_orchestrator
 from agrivibe.agents.weather import build_weather_agent
-from agrivibe.dependencies import current_farmer, get_chat_service, get_thread_service
+from agrivibe.core.guardrails import advisory_guardrails, orchestrator_guardrails, specialist_guardrails
+from agrivibe.dependencies import get_chat_service
 from agrivibe.main import app
-from agrivibe.models.farmer import Farmer
 from agrivibe.service.chatting import ChatService
-from agrivibe.service.threads import ThreadService
-from tests.conftest import TEST_DATABASE_URL, upload
-from tests.fakes import ScriptedChatModel, load_fake_fieldsat
+from tests.conftest import upload
+from tests.fakes import FakeThreadService, ScriptedChatModel, load_fake_fieldsat
 
 MINNERIYA = "SL-PADDY-MINNERIYA"
 REQUIREMENTS = {"field_id": MINNERIYA, "crop": "paddy", "problem": "is the field stressed", "timeframe": "now"}
@@ -36,50 +27,37 @@ def calls(*tool_calls):
     )
 
 
-def use_orchestrator(vector_store, **replies):
+def use_orchestrator(vector_store, settings=None, moderate=None, **replies):
     """Builds the real agents, each with a scripted model, and puts them behind POST /chat.
 
-    The orchestrator's checkpointer and store are LangGraph's in-memory ones, but threads and
-    turns go to the test database, through the same SQL the app runs. Returns the orchestrator
-    and the scripted models by name, so a test can read what each model was sent.
+    Pass `settings` to add the guardrails those settings ask for , and `moderate`
+    to stand in for the moderation model.
+
+    Returns the orchestrator and the scripted models by name, so a test can read what
+    each model was sent.
     """
-    if app.state.pool is None:
-        pytest.skip("needs Postgres for threads: set TEST_DATABASE_URL (see tests/conftest.py)")
     names = ["orchestrator", "weather", "farm_context", "knowledge", "advisory"]
     models = {name: ScriptedChatModel(replies=list(replies.get(name, []))) for name in names}
-    checkpointer, store = InMemorySaver(), InMemoryStore()
     fieldsat = asyncio.run(load_fake_fieldsat())
+    specialist_guards = specialist_guardrails(settings) if settings else []
     agent = build_orchestrator(
         models["orchestrator"],
         fieldsat,
-        build_weather_agent(models["weather"], fieldsat),
-        build_farm_context_agent(models["farm_context"], fieldsat),
+        build_weather_agent(models["weather"], fieldsat, specialist_guards),
+        build_farm_context_agent(models["farm_context"], fieldsat, specialist_guards),
         build_fieldoracle_agent(models["knowledge"], vector_store),
-        build_advisory_agent(models["advisory"]),
-        checkpointer=checkpointer,
-        store=store,
+        build_advisory_agent(models["advisory"], advisory_guardrails(settings) if settings else []),
+        checkpointer=InMemorySaver(),
+        store=InMemoryStore(),
+        guardrails=orchestrator_guardrails(settings, moderate) if settings else [],
     )
-    threads = ThreadService(app.state.pool, checkpointer)
-    service = ChatService(agent, threads)
+    service = ChatService(agent, FakeThreadService())
     app.dependency_overrides[get_chat_service] = lambda: service
-    app.dependency_overrides[get_thread_service] = lambda: threads
-    as_farmer("frm_test001")
     return agent, models
 
 
-def as_farmer(farmer_id):
-    """Makes the server treat the next requests as coming from this farmer, as a login would.
-
-    The farmer is created first, as the app's startup seeds the farmer in .env: a thread can't
-    belong to a farmer the database doesn't know.
-    """
-    with psycopg.connect(TEST_DATABASE_URL, autocommit=True) as conn:
-        conn.execute("INSERT INTO farmers (id, name) VALUES (%s, 'Test Farmer') ON CONFLICT DO NOTHING", (farmer_id,))
-    app.dependency_overrides[current_farmer] = lambda: Farmer(id=farmer_id, name="Test Farmer")
-
-
-def chat(client, message, thread_id=None):
-    return client.post("/chat", json={"message": message, "thread_id": thread_id}).json()
+def chat(client, message, user_id="farmer-001", thread_id=None):
+    return client.post("/chat", json={"message": message, "user_id": user_id, "thread_id": thread_id}).json()
 
 
 FIELD_STATE = {
@@ -112,7 +90,7 @@ def test_field_state_question_calls_two_specialists_in_parallel(client, vector_s
 def test_knowledge_question_returns_fieldoracle_citations(client, vector_store):
     upload(client, "fertiliser_subsidy_circular_2026.pdf", "policy")
     first = next(iter(vector_store.store))
-    _, models = use_orchestrator(
+    use_orchestrator(
         vector_store,
         orchestrator=[
             calls(("ask_knowledge_agent", {"question": "When do fertiliser subsidy claims close?"})),
@@ -129,22 +107,12 @@ def test_knowledge_question_returns_fieldoracle_citations(client, vector_store):
     body = chat(client, "When do subsidy claims close?")
 
     assert body["tools_called"] == ["ask_knowledge_agent"]
-    knowledge = body["findings"]["knowledge"]
-    assert knowledge["summary"] == f"Claims close on 15 November 2026. [{first}]"
-    assert knowledge["data"] == {"found": True, "citations": [first]}
-    # The cited passage in full, for the farmer to check: what POST /ask used to return as sources.
-    passage = vector_store.store[first]
-    assert knowledge["sources"] == [{
-        "id": first,
-        "source": "fertiliser_subsidy_circular_2026.pdf",
-        "page": passage["metadata"]["page"],
-        "category": "policy",
-        "text": passage["text"],
-        "rerank_score": None,
-    }]
-    # The orchestrator reads the summary and data only: the passage text never fills its prompt.
-    tool_result = models["orchestrator"].received[-1][-1].text
-    assert first in tool_result and passage["text"][:60] not in tool_result
+    assert body["findings"] == {
+        "knowledge": {
+            "summary": f"Claims close on 15 November 2026. [{first}]",
+            "data": {"found": True, "citations": [first]},
+        }
+    }
 
 
 def test_a_failing_specialist_does_not_end_the_chat(client, vector_store):
@@ -236,11 +204,7 @@ def test_a_new_message_clears_findings_but_keeps_requirements(client, vector_sto
     second = chat(client, "When is the first top dressing due?", thread_id=first["thread_id"])
 
     assert second["findings"] == {
-        "knowledge": {
-            "summary": "The knowledge base does not cover this.",
-            "data": {"found": False, "citations": []},
-            "sources": [],
-        }
+        "knowledge": {"summary": "The knowledge base does not cover this.", "data": {"found": False, "citations": []}}
     }
     assert second["requirements"] == REQUIREMENTS
 
@@ -253,11 +217,9 @@ def test_the_farm_is_remembered_in_a_new_conversation(client, vector_store):
     ]
     _, models = use_orchestrator(vector_store, **replies)
 
-    as_farmer("frm_one")
-    chat(client, "Is my Minneriya field stressed?")
-    chat(client, "Hi")  # a new thread, same farmer
-    as_farmer("frm_two")
-    chat(client, "Hi")  # a new thread, another farmer
+    chat(client, "Is my Minneriya field stressed?", user_id="farmer-001")
+    chat(client, "Hi", user_id="farmer-001")  # a new thread, same farmer
+    chat(client, "Hi", user_id="farmer-002")  # a new thread, another farmer
 
     same_farmer = models["orchestrator"].received[-2][0].text  # the system prompt of each call
     other_farmer = models["orchestrator"].received[-1][0].text

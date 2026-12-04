@@ -1,9 +1,3 @@
-"""
-Project : AgriVibes MCP Multi Agent Orchestration
-Maintained By : D.K.C.N Gomes
-Year : 2026
-"""
-
 """Tier 2, control tests : the agent can only do what we allow.
 
 Least privilege as a test: adding a tool becomes a reviewed decision. The fence test checks that untrusted tool
