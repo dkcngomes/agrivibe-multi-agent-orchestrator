@@ -108,5 +108,7 @@ class ChatService:
             started_at=started_at,
             seconds=round(time.monotonic() - started, 1),
         )
+        # Record the turn in Postgres, which checks that the thread belongs to this farmer.
         await self.threads.record_turn(user_id, thread_id, turn)
+        
         return ChatResponse(**turn.model_dump(), thread_id=thread_id)

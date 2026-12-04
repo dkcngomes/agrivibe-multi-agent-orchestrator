@@ -126,15 +126,19 @@ class ThreadService:
             ThreadNotFound: The thread exists but belongs to someone else.
         """
         key, saved = thread_key(thread_id), turn.model_dump(mode="json")
+
         async with self.pool.connection() as conn, conn.transaction():
+            # INSERT INTO threads
             cursor = await conn.execute(
                 """INSERT INTO threads (id, farmer_id, title, created_at) VALUES (%s, %s, %s, %s)
                    ON CONFLICT (id) DO UPDATE SET updated_at = now() WHERE threads.farmer_id = EXCLUDED.farmer_id
                    RETURNING id""",
                 (key, farmer_id, title_for(turn.message), turn.started_at),
             )
+
             if await cursor.fetchone() is None:
                 raise ThreadNotFound(thread_id)
+            #INSERT INTO turns
             await conn.execute(
                 """INSERT INTO turns (thread_id, position, message, answer, tools_called, requirements, findings, started_at, seconds)
                    SELECT %(thread)s, coalesce(max(position) + 1, 0), %(message)s, %(answer)s, %(tools)s,
