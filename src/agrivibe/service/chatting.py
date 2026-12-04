@@ -1,3 +1,9 @@
+"""
+Project : AgriVibes MCP Multi Agent Orchestration
+Maintained By : D.K.C.N Gomes
+Year : 2026
+"""
+
 import time
 from datetime import UTC, datetime
 from uuid import uuid4
@@ -76,15 +82,18 @@ class ChatService:
         Raises:
             ThreadNotFound: thread_id is not one of this farmer's conversations.
         """
-        thread_id = thread_id or str(uuid4())
-        trace_id, tracer = None, self.tracer
-        if self.observability is not None:
-            trace_id, tracer = self.observability.new_trace()        
+        requested_thread_id = thread_id
+        if requested_thread_id is not None:
+            await self.threads.summary(user_id, requested_thread_id)
+        thread_id = requested_thread_id or str(uuid4()) #Check if the chat request has a thread_id, if not create a new one
+        trace_id, tracer = None, self.tracer 
+        if self.observability is not None: 
+            trace_id, tracer = self.observability.new_trace()  # setting up the trace_id and tracer for observability if it's enabled       
         started_at, started = datetime.now(UTC), time.monotonic()
         events = start_recording()  # guardrails and tool errors append here during the run
         result = await self.orchestrator.ainvoke(
             # The empty findings clear the last question's evidence (see merge_findings).
-            {"messages": [{"role": "user", "content": message}], "findings": {}},
+            {"messages": [{"role": "user", "content": message}], "findings": {}}, 
             
             # Write the LangFuse Logging 
             run_config("chat", thread_id, tracer, user_id, self.tags),
@@ -96,11 +105,14 @@ class ChatService:
         turn = Turn(
             message=message,
             answer=result["messages"][-1].text,
+            guardrails=[name for name, _ in events],
             tools_called=tools_called(current_turn(result["messages"])),
             requirements=result.get("requirements"),
             findings=result["findings"],
             started_at=started_at,
             seconds=round(time.monotonic() - started, 1),
         )
+        # Record the turn in Postgres, which checks that the thread belongs to this farmer.
         await self.threads.record_turn(user_id, thread_id, turn)
+        
         return ChatResponse(**turn.model_dump(), thread_id=thread_id)

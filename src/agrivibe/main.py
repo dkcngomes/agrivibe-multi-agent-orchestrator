@@ -10,7 +10,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from agrivibe.api import chat, farmer, knowledge, threads
+from agrivibe.api import ask, chat, farmer, knowledge, threads
 from agrivibe.core.database import open_database
 from agrivibe.core.mcp import load_fieldsat
 from agrivibe.dependencies import build_chat_service, get_settings
@@ -35,6 +35,8 @@ async def lifespan(app: FastAPI):
     fieldsat = await load_fieldsat(settings.fieldsat_url)
 
     print("FieldSat tools:", ", ".join(tool.name for tool in fieldsat.tools))
+
+    # Connect to Postgres, create any missing tables, and yield the pool, checkpointer and store.
     async with open_database(settings.database_url.get_secret_value()) as db:
         print("Postgres: connected; threads and farmer memory persist")
         app.state.thread_service = ThreadService(db.pool, db.checkpointer)
@@ -43,7 +45,7 @@ async def lifespan(app: FastAPI):
         await app.state.thread_service.add_farmer(Farmer(id=settings.farmer_id, name=settings.farmer_name))
 
         app.state.chat_service = build_chat_service(
-            settings, fieldsat, db.checkpointer, db.store,app.state.thread_service
+            settings, fieldsat, db.checkpointer, db.store, app.state.thread_service
         )
         yield
 
@@ -51,7 +53,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="AgriVibe",
     description="The AgriVibe backend: a multi-agent farm advisor with cited answers, field evidence from FieldSat over MCP, and conversations kept in Postgres.",
-    version="0.3.0",
+    version="0.3.1",
     lifespan=lifespan,
 )
 
@@ -63,10 +65,10 @@ app.add_middleware(
 )
 
 app.include_router(knowledge.router)
+app.include_router(ask.router)
 app.include_router(chat.router)
 app.include_router(threads.router)
 app.include_router(farmer.router)
-
 
 @app.get("/health", tags=["system"])
 def health() -> dict[str, str]:

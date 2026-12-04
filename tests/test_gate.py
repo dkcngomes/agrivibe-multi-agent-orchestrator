@@ -1,4 +1,4 @@
-"""The eval gate's rules (Lesson 3). Pure logic, so it gets an ordinary unit test."""
+"""The eval gate's rules . Pure logic, so it gets an ordinary unit test."""
 
 from evals.gate import decide
 

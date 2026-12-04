@@ -1,3 +1,9 @@
+"""
+Project : AgriVibes MCP Multi Agent Orchestration
+Maintained By : D.K.C.N Gomes
+Year : 2026
+"""
+
 """Close the loop : turn a bad production turn into a golden eval item.
 
     uv run python -m evals.promote_trace --match poem --id off-topic-poem \\

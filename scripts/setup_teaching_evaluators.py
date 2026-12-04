@@ -1,4 +1,10 @@
-"""Configure three native Langfuse online judges for Lesson 3. Safe to re-run.
+"""
+Project : AgriVibes MCP Multi Agent Orchestration
+Maintained By : D.K.C.N Gomes
+Year : 2026
+"""
+
+"""Configure three native Langfuse online judges. Safe to re-run.
 
 Run with the backend's Langfuse settings and OpenAI key. Does not overwrite an
 existing evaluator, rule, or LLM connection. All final production chat turns are
@@ -91,7 +97,7 @@ def setup(settings):
             ))
         assignments.append(EvaluationRuleEvaluatorAssignmentInput(evaluator_id=evaluator.id))
         print(f"Evaluator: {name} ({evaluator.id})")
-    rule_name = "Lesson 3 - final production chat answers"
+    rule_name = "final production chat answers"
     rules = client.api.evaluation_rules.list(limit=100).data
     rule = next((r for r in rules if r.name == rule_name), None)
     if rule is None:

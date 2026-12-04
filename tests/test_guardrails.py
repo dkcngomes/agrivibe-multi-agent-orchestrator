@@ -1,4 +1,4 @@
-"""Every guardrail gets a deterministic test (Lesson 3). A guardrail nobody tests is a guess."""
+"""Every guardrail gets a deterministic test . A guardrail nobody tests is a guess."""
 
 from langchain_core.messages import AIMessage
 

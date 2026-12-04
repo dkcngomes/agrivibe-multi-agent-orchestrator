@@ -1,4 +1,10 @@
-"""Guardrails: the checks that ship inside the app and run on every request (Lesson 3).
+"""
+Project : AgriVibes MCP Multi Agent Orchestration
+Maintained By : D.K.C.N Gomes
+Year : 2026
+"""
+
+"""Guardrails: the checks that ship inside the app and run on every request .
 
 Chosen from what AgriVibe can do, not from a library's feature list:
 

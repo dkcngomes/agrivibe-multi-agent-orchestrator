@@ -1,3 +1,9 @@
+"""
+Project : AgriVibes MCP Multi Agent Orchestration
+Maintained By : D.K.C.N Gomes
+Year : 2026
+"""
+
 """Post-deployment evaluation : judge the latest production turns and write the scores to Langfuse.
 
     uv run python -m evals.post_deploy --last 20

@@ -1,4 +1,4 @@
-"""Tier 2, trajectory tests (Lesson 3): with scripted model turns, check the PATH the orchestrator took.
+"""Tier 2, trajectory tests : with scripted model turns, check the PATH the orchestrator took.
 
 The model's decisions are scripted, so these tests prove the graph wires the path correctly and that our
 checks catch a bad path. They cannot prove a real model would choose this path: that is the real-model evals' job.

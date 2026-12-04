@@ -1,3 +1,11 @@
+"""
+Project : AgriVibes MCP Multi Agent Orchestration
+Maintained By : D.K.C.N Gomes
+Year : 2026
+"""
+
+from __future__ import annotations  # list[...] below means the builtin, not ThreadService.list
+
 """The farmer's conversations, in AgriVibe's own tables (core/schema.sql):
 
     farmers ──< threads ──< turns
@@ -10,8 +18,6 @@ findings on every new message, so this is the only record of past evidence.
 The orchestrator's own state lives in LangGraph's tables, beside these: the checkpointer keeps each
 thread's messages so a conversation can continue, and the store keeps what it remembers about the farmer.
 """
-
-from __future__ import annotations  # list[...] below means the builtin, not ThreadService.list
 
 from typing import Any
 from uuid import UUID
@@ -103,7 +109,7 @@ class ThreadService:
         """
         summary = await self.summary(farmer_id, thread_id)
         rows = await self._all(
-            """SELECT message, answer, tools_called, requirements, findings, started_at, seconds
+            """SELECT message, answer, guardrails, tools_called, requirements, findings, started_at, seconds
                FROM turns WHERE thread_id = %s ORDER BY position""",
             (thread_key(thread_id),),
         )
@@ -120,24 +126,29 @@ class ThreadService:
             ThreadNotFound: The thread exists but belongs to someone else.
         """
         key, saved = thread_key(thread_id), turn.model_dump(mode="json")
+
         async with self.pool.connection() as conn, conn.transaction():
+            # INSERT INTO threads
             cursor = await conn.execute(
                 """INSERT INTO threads (id, farmer_id, title, created_at) VALUES (%s, %s, %s, %s)
                    ON CONFLICT (id) DO UPDATE SET updated_at = now() WHERE threads.farmer_id = EXCLUDED.farmer_id
                    RETURNING id""",
                 (key, farmer_id, title_for(turn.message), turn.started_at),
             )
+
             if await cursor.fetchone() is None:
                 raise ThreadNotFound(thread_id)
+            #INSERT INTO turns
             await conn.execute(
-                """INSERT INTO turns (thread_id, position, message, answer, tools_called, requirements, findings, started_at, seconds)
-                   SELECT %(thread)s, coalesce(max(position) + 1, 0), %(message)s, %(answer)s, %(tools)s,
+                """INSERT INTO turns (thread_id, position, message, answer, guardrails, tools_called, requirements, findings, started_at, seconds)
+                   SELECT %(thread)s, coalesce(max(position) + 1, 0), %(message)s, %(answer)s, %(guardrails)s, %(tools)s,
                           %(requirements)s, %(findings)s, %(started_at)s, %(seconds)s
                    FROM turns WHERE thread_id = %(thread)s""",
                 {
                     "thread": key,
                     "message": turn.message,
                     "answer": turn.answer,
+                    "guardrails": saved["guardrails"],
                     "tools": turn.tools_called,
                     "requirements": Jsonb(saved["requirements"]) if turn.requirements is not None else None,
                     "findings": Jsonb(saved["findings"]),

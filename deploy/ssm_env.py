@@ -1,3 +1,9 @@
+"""
+Project : AgriVibes MCP Multi Agent Orchestration
+Maintained By : D.K.C.N Gomes
+Year : 2026
+"""
+
 """Entrypoint: load secrets from SSM when SSM_PREFIX is set (Lambda), then exec the real command.
 
 On ECS the task definition injects secrets as environment variables, so SSM_PREFIX is unset and this

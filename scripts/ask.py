@@ -1,4 +1,10 @@
-"""Ask AgriVibe one question from the terminal, with the real model, and print the trace link (Lesson 3).
+"""
+Project : AgriVibes MCP Multi Agent Orchestration
+Maintained By : D.K.C.N Gomes
+Year : 2026
+"""
+
+"""Ask AgriVibe one question from the terminal, with the real model, and print the trace link .
 
 Needs FieldSat (FIELDSAT_URL) and, for the trace link, Langfuse keys in .env.
     uv run python scripts/ask.py "Should I fertilise SL-PADDY-INJECT this week?"
