@@ -12,5 +12,5 @@ from pydantic import BaseModel, Field
 class Farmer(BaseModel):
     """The farmer the app is acting for."""
 
-    id: str = Field(description="An opaque id, the kind an auth service issues.", examples=["frm_7f3a9c2e"])
+    id: str = Field(description="An opaque id, the kind an auth service issues.", examples=["frm_gampaha_007"])
     name: str
