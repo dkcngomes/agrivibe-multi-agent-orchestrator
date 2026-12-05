@@ -1,4 +1,4 @@
-name: Container build
+name: Container build backend server
 
 on:
   pull_request:
