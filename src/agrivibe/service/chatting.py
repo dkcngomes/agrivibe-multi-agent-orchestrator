@@ -12,7 +12,7 @@ from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 
 from agrivibe.agents.orchestrator.memory import FarmerContext
-from agrivibe.core.guardrails import start_recording
+from agrivibe.core.guardrails import record, redact_phones, start_recording
 from agrivibe.core.tracing import Observability, run_config
 from agrivibe.models.chat import ChatResponse, Turn
 from agrivibe.service.threads import ThreadService
@@ -91,9 +91,13 @@ class ChatService:
             trace_id, tracer = self.observability.new_trace()  # setting up the trace_id and tracer for observability if it's enabled       
         started_at, started = datetime.now(UTC), time.monotonic()
         events = start_recording()  # guardrails and tool errors append here during the run
+        safe_message = redact_phones(message) # Filters out phone numbers from the message to avoid storing them in logs or traces
+        if safe_message != message:
+            # Record the detection without putting the phone number in logs, traces, or the turn record.
+            record("phone_redacted", "Redacted a mobile number from farmer input")
         result = await self.orchestrator.ainvoke(
             # The empty findings clear the last question's evidence (see merge_findings).
-            {"messages": [{"role": "user", "content": message}], "findings": {}}, 
+            {"messages": [{"role": "user", "content": safe_message}], "findings": {}}, 
             
             # Write the LangFuse Logging 
             run_config("chat", thread_id, tracer, user_id, self.tags),
@@ -103,9 +107,9 @@ class ChatService:
             self.observability.record_events(trace_id, events)
 
         turn = Turn(
-            message=message,
+            message=safe_message,
             answer=result["messages"][-1].text,
-            guardrails=[name for name, _ in events],
+            guardrails=[name for name, _ in events], # Applied Guardrails and tool errors, recorded in the order they fired. The details are in the trace.
             tools_called=tools_called(current_turn(result["messages"])),
             requirements=result.get("requirements"),
             findings=result["findings"],
