@@ -11,6 +11,7 @@ from langchain_core.documents import Document
 from langchain_core.messages import BaseMessage, ToolMessage
 from langchain_core.vectorstores import VectorStore
 
+from agrivibe.core.guardrails import redact_personal_data, strip_instruction_lines
 from agrivibe.core.reranker import Reranker
 from agrivibe.db.vectorstore import Category, search_chunks
 
@@ -31,7 +32,13 @@ def format_passages(docs: list[Document]) -> str:
     for doc in docs:
         meta = doc.metadata
         header = f"[{doc.id}] {meta['source']}, page {meta['page']}"
-        blocks.append(header + "\n" + doc.page_content)
+        # A passage is untrusted data. Remove instruction-like lines before it reaches a model,
+        # and keep the artifact in sync so citations cannot expose the removed text later.
+        clean_text = strip_instruction_lines(doc.page_content, f"FieldOracle {doc.id or meta['source']}")
+        clean_text = redact_personal_data(clean_text)
+        if clean_text != doc.page_content:
+            doc.page_content = clean_text
+        blocks.append(header + "\n" + clean_text)
     return "\n\n".join(blocks)
 
 
@@ -91,7 +98,10 @@ def make_search_tool(vector_store: VectorStore, k: int, reranker: Reranker | Non
         Returns:
             The passages as text for the model, and the documents themselves as the artifact.
         """
-        docs = [doc for doc, _score in search_chunks(vector_store, query, k, category, reranker)]
+        docs = [
+            doc.model_copy(update={"page_content": redact_personal_data(doc.page_content)})
+            for doc, _score in search_chunks(vector_store, query, k, category, reranker)
+        ]
         # The model reads the text. The documents ride along as the artifact, in reranked
         # order, so the service can return the cited passages without searching again.
         return format_passages(docs), docs
