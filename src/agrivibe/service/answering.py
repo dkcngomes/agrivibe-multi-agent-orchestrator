@@ -9,6 +9,7 @@ from uuid import uuid4
 from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.documents import Document
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
+
 from agrivibe.agents.fieldoracle import CitedAnswer
 
 # include guardrails and tracing for the answering service
@@ -21,7 +22,6 @@ from agrivibe.core.guardrails import (
     redact_personal_data,
     start_recording,
 )
-
 from agrivibe.core.tracing import Observability, run_config
 from agrivibe.models.ask import AnswerSentence, AskResponse
 from agrivibe.models.knowledge import Source
