@@ -114,7 +114,12 @@ def get_answer_service() -> AnswerService:
         reranker=get_reranker(),
         middleware=prompt_tracing(settings, "agrivibe-knowledge", KNOWLEDGE_PROMPT),
     )
-    return AnswerService(rag_agent, get_tracer())
+    return AnswerService(
+        rag_agent, 
+        get_tracer(), 
+        get_observability(), 
+        settings.guardrails
+    )
 
 
 def build_chat_service(

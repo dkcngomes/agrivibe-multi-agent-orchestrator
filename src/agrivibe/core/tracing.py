@@ -17,7 +17,7 @@ from langfuse.api import NotFoundError
 from langfuse.langchain import CallbackHandler
 
 from agrivibe.config import Settings
-from agrivibe.core.guardrails import redact_phones
+from agrivibe.core.guardrails import redact_personal_data
 
 
 def create_langfuse(settings: Settings) -> Langfuse | None:
@@ -36,7 +36,7 @@ def create_langfuse(settings: Settings) -> Langfuse | None:
         secret_key=settings.langfuse_secret_key.get_secret_value(),
         base_url=settings.langfuse_base_url,
         environment=settings.langfuse_environment,
-        mask=lambda *, data, **_: redact_phones(data),
+        mask=lambda *, data, **_: redact_personal_data(data),
     )
 
 def create_tracer(settings: Settings) -> CallbackHandler | None:
@@ -55,12 +55,7 @@ def create_tracer(settings: Settings) -> CallbackHandler | None:
     """
     if create_langfuse(settings) is None or settings.langfuse_secret_key is None:  # registers the client the handler sends to
         return None
-    ## Registers the client that the handler sends to. It flushes on its own when the app exits.
-    Langfuse(
-        public_key=settings.langfuse_public_key,
-        secret_key=settings.langfuse_secret_key.get_secret_value(),
-        base_url=settings.langfuse_base_url,
-    )
+    # create_langfuse registers the client with the redaction mask before the callback handler uses it.
     return CallbackHandler(public_key=settings.langfuse_public_key)
 
 class Observability:
