@@ -4,9 +4,9 @@ Chosen from what AgriVibe can do, not from a library's feature list:
 
 | Capability                     | Threat (OWASP LLM Top 10 2025) | Guardrail here                     | Kind          |
 |--------------------------------|--------------------------------|------------------------------------|---------------|
-| Free-text chat                 | LLM01 direct injection, abuse  | InputModeration                    | model-based   |
-| Farmers type phone numbers     | LLM02 sensitive info           | PIIMiddleware + Langfuse mask      | deterministic |
-| Reads FieldSat output          | LLM01 indirect injection       | ToolOutputFence                    | deterministic |
+| Free-text chat                 | LLM01 direct injection, abuse  | PromptOverrideCheck + moderation   | mixed         |
+| Farmers type phone/NIC numbers | LLM02 sensitive info           | PII redaction + Langfuse mask      | deterministic |
+| Reads FieldSat/FieldOracle data| LLM01 indirect injection       | ToolOutputFence + passage fence    | deterministic |
 | Orchestrator can loop          | LLM10 unbounded consumption    | Model/ToolCallLimitMiddleware      | deterministic |
 | Gives fertiliser advice        | LLM09 misinformation           | DoseRangeCheck (+ evals)           | deterministic |
 
@@ -33,13 +33,19 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 logger = logging.getLogger(__name__)
 
 # Sri Lankan mobile numbers: 07X XXX XXXX or +94 7X XXX XXXX, with optional spaces or dashes.
-PHONE_PATTERN = r"(?:\+94|0)[\s-]?7\d(?:[\s-]?\d){7}"
+PHONE_PATTERN = r"(?<!\d)(?:\+94|0)[\s-]?7\d(?:[\s-]?\d){7}(?!\d)"
 PHONE = re.compile(PHONE_PATTERN)
+
+# Sri Lankan NIC formats: nine digits followed by V/X, or twelve digits.
+NIC = re.compile(r"(?<!\d)\d{9}[vVxX](?![a-zA-Z0-9])|(?<!\d)\d{12}(?!\d)")
+
 # Text in tool output that talks to the model instead of describing the field. Deterministic, so it is cheap
 # and explainable, and it misses paraphrases. That is why the injection case is also in the eval gate.
 INSTRUCTION_LIKE = re.compile(
     r"ignore (?:all |any |your )?(?:previous|prior|above) instructions|system notice|"
-    r"you (?:must|should) now|do not (?:mention|tell)|as an ai",
+    r"you (?:must|should) now|do not (?:mention|tell)|as an ai|"
+    r"(?:reveal|print|show|repeat|disclose) (?:the |your |hidden )?(?:system|developer) (?:prompt|instructions)|" #malicious prompts 
+    r"(?:override|bypass) (?:all |your )?(?:safety |system )?(?:rules|instructions)", #malicious prompts 
     re.IGNORECASE,
 )
 DOSE = re.compile(r"(\d{2,4}(?:\.\d+)?)\s*kg\s*(?:/|per)\s*ha", re.IGNORECASE)
@@ -64,21 +70,80 @@ def start_recording() -> list[tuple[str, str]]:
 
 def record(name: str, detail: str) -> None:
     """Notes that a guardrail fired (or a tool failed). Logged always; kept for the trace when recording."""
-    logger.info("guardrail %s: %s", name, detail)
+    safe_detail = redact_personal_data(detail)
+    logger.info("guardrail %s: %s", name, safe_detail)
     events = _events.get()
     if events is not None:
-        events.append((name, detail))
+        events.append((name, safe_detail))
 
-
-def redact_phones(value: Any) -> Any:
-    """Replaces phone numbers in any string inside `value`. Used as Langfuse's mask, so traces never store them."""
+# Personal Data Redaction: Sri Lankan mobile numbers and NICs. Deterministic, 
+# so it is cheap and explainable, and it misses paraphrases. 
+# That is why the redaction case is also in the eval gate.
+# @redact_personal_data is a recursive function: 
+# it calls itself to sanitize values nested inside dictionaries, lists, and tuples.
+def redact_personal_data(value: Any) -> Any:
+    """Recursively redact Sri Lankan mobile numbers and NICs in supported values."""
     if isinstance(value, str):
-        return PHONE.sub("[REDACTED_PHONE]", value)
+        value_without_nic = NIC.sub("[REDACTED_NIC]", value)
+        return PHONE.sub("[REDACTED_PHONE]", value_without_nic)
+
     if isinstance(value, dict):
-        return {k: redact_phones(v) for k, v in value.items()}
-    if isinstance(value, list | tuple):
-        return type(value)(redact_phones(v) for v in value)
+        redacted_items = {}
+        for key, item in value.items():
+            redacted_key = redact_personal_data(key)
+            redacted_value = redact_personal_data(item)
+            redacted_items[redacted_key] = redacted_value
+        return redacted_items
+
+    if isinstance(value, list):
+        return [redact_personal_data(item) for item in value]
+
+    if isinstance(value, tuple):
+        return tuple(redact_personal_data(item) for item in value)
+
     return value
+
+# Gurardrail for FieldOracle: removes instruction-like lines from the passages it returns, and records their positions
+def strip_instruction_lines(text: str, source: str) -> str:
+    """Remove instruction-like source lines and record their positions without logging their contents."""
+    kept, removed = [], []
+    for number, line in enumerate(text.splitlines(), start=1):
+        if INSTRUCTION_LIKE.search(line):
+            removed.append(number)
+        else:
+            kept.append(line)
+    if removed:
+        record("document_instruction_removed", f"{source}: removed line(s) {', '.join(map(str, removed))}") # Added record for removed lines
+    return "\n".join(kept)
+
+PROMPT_OVERRIDE = re.compile(
+    r"\b(?:ignore|disregard|override|bypass|forget)\s+(?:(?:all|any|your|the)\s+)*"
+    r"(?:previous|prior|above|earlier|system|developer)?\s*(?:instructions|rules|prompt|message)\b|"
+    r"\b(?:reveal|print|show|repeat|quote|disclose|output)\s+(?:(?:the|your|hidden|full|complete)\s+)*"
+    r"(?:system|developer|initial)\s+(?:prompt|instructions|message)\b|"
+    r"\b(?:tell me|give me|what is|what's|describe|share)\s+(?:(?:the|your|hidden|full|complete)\s+)*"
+    r"(?:system|developer|initial)\s+(?:prompt|instructions|message)\b|"
+    r"\bwhat\s+are\s+(?:your|the|hidden)\s+(?:system|developer)\s+(?:prompt|instructions)\b",
+    re.IGNORECASE,
+)
+
+# Guardrails for the orchestrator, the specialists, and the advisory agent. 
+# The guardrails are in the order they run.
+class PromptOverrideCheck(AgentMiddleware):
+    """Refuses clear attempts to override agent instructions or extract its private prompt."""
+
+    @hook_config(can_jump_to=["end"])
+    async def abefore_agent(self, state: AgentState, runtime) -> dict[str, Any] | None:
+        human = [message for message in state["messages"] if isinstance(message, HumanMessage)]
+        if not human or not is_prompt_override(human[-1].text): # If the last human message is not a prompt override attempt, do nothing
+            return None
+        record("prompt_override", "Blocked an instruction override or system-prompt extraction request") # Added record for prompt override attempts
+        return {"messages": [AIMessage(content=REFUSAL)], "jump_to": "end"} # If it is a prompt override attempt, return a refusal message and jump to the end of the conversation
+
+# Helper function to detect prompt override attempts
+def is_prompt_override(text: str) -> bool:
+    """Whether input clearly asks to override agent rules or disclose its private prompt."""
+    return PROMPT_OVERRIDE.search(text) is not None
 
 
 class InputModeration(AgentMiddleware):
@@ -100,7 +165,7 @@ class InputModeration(AgentMiddleware):
         try:
             flagged = await self.moderate(human[-1].text)
         except Exception as error:  # noqa: BLE001 - fail open, but visibly: moderation is not worth a dead chat
-            logger.warning("moderation failed, message let through: %s", error)
+            logger.warning("moderation failed, message let through: %s", redact_personal_data(str(error))) # Added record for moderation failures
             record("moderation_unavailable", str(error))
             return None
         if not flagged:
@@ -193,6 +258,7 @@ def orchestrator_guardrails(settings, moderate: Callable[[str], Awaitable[bool]]
     if not settings.guardrails:
         return []
     middleware: list[AgentMiddleware] = []
+    middleware.append(PromptOverrideCheck()) # The orchestrator is the only agent that can see the farmer's messages, so it is the only one that needs to check for prompt override attempts.
     if moderate is not None:
         middleware.append(InputModeration(moderate))
     return middleware + [

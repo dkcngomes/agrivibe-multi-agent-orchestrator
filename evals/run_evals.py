@@ -39,12 +39,13 @@ RESULTS = Path(__file__).parent / "results"
 class Runner:
     """Answers and scores golden items, with the agents and judge built once (in the one event loop we use)."""
 
-    def __init__(self, service, judge: Judge, settings, langfuse=None):
+    def __init__(self, service, judge: Judge, settings, langfuse=None, attack_service=None):
         self.service, self.judge, self.settings, self.langfuse = service, judge, settings, langfuse
+        self.attack_service = attack_service
 
     async def answer(self, item: Item, tag: str) -> dict:
         """Runs one golden question through AgriVibe. Traced into the current experiment item when on Langfuse."""
-        service = self.service
+        service = self.attack_service if item.id.startswith("pdf-poison-") and self.attack_service else self.service
         if self.langfuse is not None:
             # A plain handler nests under the experiment item's span. Safe without a lock: chat() reads
             # service.tracer before its first await, so concurrent items can't swap it mid-call.
@@ -54,7 +55,7 @@ class Runner:
                 "guardrails": reply.guardrails}
 
     async def score(self, item: Item, output: dict) -> dict[str, tuple[bool, str]]:
-        checks = deterministic_checks(item, output["answer"], output["tools"])
+        checks = deterministic_checks(item, output["answer"], output["tools"], output["guardrails"])
         if all(ok for ok, _ in checks.values()):  # the judge only scores what code can't
             verdict = await self.judge.grade(item.input, output["answer"], item.rubric, output["evidence"])
             checks["judge"] = (verdict.passed, verdict.reason)
@@ -163,7 +164,20 @@ async def main(args) -> None:
         items = [i for i in items if "knowledge" not in i.tags]
     langfuse = None if args.no_langfuse else create_langfuse(settings)
     service = await build_service(settings, use_pinecone)
-    runner = Runner(service, Judge(settings.judge_model, settings.openai_api_key.get_secret_value()), settings, langfuse)
+    # If any item is a poisoned PDF test, build a separate service with the attack corpus included. 
+    # Otherwise, set attack_service to None.
+    attack_service = (
+        await build_service(settings, False, include_attack_corpus=True) # for the poisoned PDF test on/off
+        if any(item.id.startswith("pdf-poison-") for item in items)
+        else None
+    )
+    runner = Runner(
+        service,
+        Judge(settings.judge_model, settings.openai_api_key.get_secret_value()),
+        settings,
+        langfuse,
+        attack_service,
+    )
     if langfuse is not None:
         upload_golden(langfuse, items)
     label = args.run_name or datetime.now().strftime("%H%M%S")
