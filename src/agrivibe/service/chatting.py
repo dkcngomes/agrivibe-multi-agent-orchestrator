@@ -12,7 +12,7 @@ from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 
 from agrivibe.agents.orchestrator.memory import FarmerContext
-from agrivibe.core.guardrails import record, redact_phones, start_recording
+from agrivibe.core.guardrails import NIC, PHONE, record, redact_personal_data, start_recording
 from agrivibe.core.tracing import Observability, run_config
 from agrivibe.models.chat import ChatResponse, Turn
 from agrivibe.service.threads import ThreadService
@@ -91,10 +91,14 @@ class ChatService:
             trace_id, tracer = self.observability.new_trace()  # setting up the trace_id and tracer for observability if it's enabled       
         started_at, started = datetime.now(UTC), time.monotonic()
         events = start_recording()  # guardrails and tool errors append here during the run
-        safe_message = redact_phones(message) # Filters out phone numbers from the message to avoid storing them in logs or traces
-        if safe_message != message:
-            # Record the detection without putting the phone number in logs, traces, or the turn record.
+
+        # Redact personal data from the farmer's input before sending it to the orchestrator
+        safe_message = redact_personal_data(message) 
+        if PHONE.search(message):
             record("phone_redacted", "Redacted a mobile number from farmer input")
+        if NIC.search(message):
+            record("nic_redacted", "Redacted a NIC from farmer input")
+
         result = await self.orchestrator.ainvoke(
             # The empty findings clear the last question's evidence (see merge_findings).
             {"messages": [{"role": "user", "content": safe_message}], "findings": {}}, 
@@ -103,16 +107,23 @@ class ChatService:
             run_config("chat", thread_id, tracer, user_id, self.tags),
             context=FarmerContext(user_id=user_id),
         )
+
+        # Redact personal data from the orchestrator's output before returning it to the farmer
+        raw_answer = result["messages"][-1].text # The orchestrator's last message is the answer to the farmer's question. It may contain personal data that needs to be redacted before returning it to the farmer.
+        answer = redact_personal_data(raw_answer)
+        if answer != raw_answer:
+            record("personal_data_redacted", "Redacted personal data from assistant output")
+        findings = redact_personal_data(result["findings"])
         if self.observability is not None and trace_id is not None:
             self.observability.record_events(trace_id, events)
 
         turn = Turn(
             message=safe_message,
-            answer=result["messages"][-1].text,
+            answer=answer,
             guardrails=[name for name, _ in events], # Applied Guardrails and tool errors, recorded in the order they fired. The details are in the trace.
             tools_called=tools_called(current_turn(result["messages"])),
-            requirements=result.get("requirements"),
-            findings=result["findings"],
+            requirements=redact_personal_data(result.get("requirements")), # The requirements are the specialists' requests for information from the farmer. They are recorded in the trace, but not returned to the farmer.
+            findings=findings,
             started_at=started_at,
             seconds=round(time.monotonic() - started, 1),
         )

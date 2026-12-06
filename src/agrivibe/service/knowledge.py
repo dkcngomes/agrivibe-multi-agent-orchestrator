@@ -14,6 +14,7 @@ from langchain_core.vectorstores import VectorStore
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from pypdf import PdfReader
 
+from agrivibe.core.guardrails import redact_personal_data
 from agrivibe.core.reranker import Reranker
 from agrivibe.db.vectorstore import Category, search_chunks
 from agrivibe.models.knowledge import IndexResponse, SearchHit, SearchResponse
@@ -123,7 +124,7 @@ class KnowledgeService:
                 source=doc.metadata["source"],
                 page=doc.metadata["page"],
                 category=doc.metadata["category"],
-                text=doc.page_content,
+                text=redact_personal_data(doc.page_content), # Redact personal data from the chunk text before returning it to the farmer. The chunk text may contain personal data that was in the PDF, should not be returned to the farmer.
                 score=score,
                 rerank_score=doc.metadata.get("rerank_score"),
             )
