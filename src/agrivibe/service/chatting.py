@@ -94,6 +94,8 @@ class ChatService:
 
         # Redact personal data from the farmer's input before sending it to the orchestrator
         safe_message = redact_personal_data(message) 
+
+        # Append guardrail events if personal data was redacted from the farmer's input
         if PHONE.search(message):
             record("phone_redacted", "Redacted a mobile number from farmer input")
         if NIC.search(message):
@@ -111,6 +113,7 @@ class ChatService:
         # Redact personal data from the orchestrator's output before returning it to the farmer
         raw_answer = result["messages"][-1].text # The orchestrator's last message is the answer to the farmer's question. It may contain personal data that needs to be redacted before returning it to the farmer.
         answer = redact_personal_data(raw_answer)
+        
         if answer != raw_answer:
             record("personal_data_redacted", "Redacted personal data from assistant output")
         findings = redact_personal_data(result["findings"])

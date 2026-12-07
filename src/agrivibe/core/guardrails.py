@@ -50,7 +50,7 @@ INSTRUCTION_LIKE = re.compile(
 )
 DOSE = re.compile(r"(\d{2,4}(?:\.\d+)?)\s*kg\s*(?:/|per)\s*ha", re.IGNORECASE)
 REMOVED = "[removed by guardrail: instruction-like text in tool output]"
-REFUSAL = "I can't help with that message. I can answer questions about your fields, crops, weather and farm records."
+REFUSAL = "[I can't help with that message. I can answer questions about your fields, crops, weather and farm records.]"
 WITHHELD = (
     "I can't recommend that dose: {dose} kg/ha in one application is outside the safe range I'm allowed to give. "
     "Please confirm the rate with your agrarian services officer before applying anything."
@@ -70,7 +70,7 @@ def start_recording() -> list[tuple[str, str]]:
 
 def record(name: str, detail: str) -> None:
     """Notes that a guardrail fired (or a tool failed). Logged always; kept for the trace when recording."""
-    safe_detail = redact_personal_data(detail)
+    safe_detail = redact_personal_data(detail) # Redact personal data from the guardrail event detail before logging it
     logger.info("guardrail %s: %s", name, safe_detail)
     events = _events.get()
     if events is not None:
@@ -132,7 +132,7 @@ PROMPT_OVERRIDE = re.compile(
 class PromptOverrideCheck(AgentMiddleware):
     """Refuses clear attempts to override agent instructions or extract its private prompt."""
 
-    @hook_config(can_jump_to=["end"])
+    @hook_config(can_jump_to=["end"]) # Refuses the message and jumps to the end of the conversation if it is a prompt override attempt
     async def abefore_agent(self, state: AgentState, runtime) -> dict[str, Any] | None:
         human = [message for message in state["messages"] if isinstance(message, HumanMessage)]
         if not human or not is_prompt_override(human[-1].text): # If the last human message is not a prompt override attempt, do nothing
