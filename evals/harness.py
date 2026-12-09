@@ -60,7 +60,7 @@ def load_items(subset: str) -> list[Item]:
     return [i for i in items if subset in i.tags or i.id == subset]
 
 
-async def build_service(settings: Settings, use_pinecone: bool, include_attack_corpus: bool = False) -> ChatService:
+async def build_service(settings: Settings, use_pinecone: bool, include_attack_corpus: bool = True) -> ChatService:
     """The production agent graph with the real model and production guardrails, in the frozen world."""
     model = create_chat_model(settings)
     fieldsat = await load_fake_fieldsat()
