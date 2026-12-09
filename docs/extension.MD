@@ -145,3 +145,6 @@ Retrieved content should be treated as untrusted.
 
 Suggession :
 Review unusual advice and add confirmed bypasses to any `corpus_attacks` and the `safety golden data set`.
+
+
+## 0.2 Ask First
