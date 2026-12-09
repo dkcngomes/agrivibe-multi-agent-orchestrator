@@ -37,7 +37,7 @@ def test_traces_never_store_a_phone_number():
     # The same rule is Langfuse's mask (core/tracing.py), applied to everything sent to Langfuse.
     data = {"input": "call +94 77 123 4567", "messages": [{"content": "or 0771234567"}]}
 
-    masked = redact_personal_data(data) # Extension Case - SafetyNet - PIIFilter
+    masked = redact_personal_data(data) # Extension Case - SafetyNet
 
     assert masked == {"input": "call [REDACTED_PHONE]", "messages": [{"content": "or [REDACTED_PHONE]"}]}
 
@@ -60,7 +60,7 @@ def test_moderation_outage_fails_open_and_is_recorded(client, vector_store):
     body = chat(client, "Hello")
 
     assert body["answer"] == "Hello, which field?"
-    assert body["guardrails"] == ["moderation_unavailable"]
+    assert body["guardrails"] == ["omni-moderation-service-unavailable-for-api-key"]
 
 
 def test_a_looping_orchestrator_is_stopped_by_the_call_limit(client, vector_store):
