@@ -29,9 +29,11 @@ CREATE TABLE IF NOT EXISTS turns (
     position      integer NOT NULL,           -- 0, 1, 2… within the thread
     message       text NOT NULL,
     answer        text NOT NULL,
+    status        text NOT NULL DEFAULT 'answered', -- "answered" or "needs_clarification"
     guardrails    text[] NOT NULL DEFAULT '{}',
     tools_called  text[] NOT NULL,
     requirements  jsonb,                      -- what the orchestrator saved: field_id, crop, problem, timeframe
+    clarification jsonb,                      -- pending decision details, so a paused chat resumes after restart
     findings      jsonb NOT NULL,             -- each specialist's report, sources included, as the farmer saw it
     started_at    timestamptz NOT NULL,
     seconds       double precision NOT NULL,
@@ -39,3 +41,8 @@ CREATE TABLE IF NOT EXISTS turns (
 );
 
 ALTER TABLE turns ADD COLUMN IF NOT EXISTS guardrails text[] NOT NULL DEFAULT '{}';
+-- Extension Case - AskFirst - incompleteInfo
+-- new columns for the Turn model to handle clarification state 
+-- when a decision question is asked and more information is needed from the farmer.
+ALTER TABLE turns ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'answered';
+ALTER TABLE turns ADD COLUMN IF NOT EXISTS clarification jsonb;
