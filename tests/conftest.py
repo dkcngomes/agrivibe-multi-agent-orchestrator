@@ -12,6 +12,7 @@ os.environ.setdefault("PINECONE_API_KEY", "test-key")
 os.environ.setdefault("DATABASE_URL", "postgresql://test:test@localhost/test")
 
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL") or dotenv_values(".env").get("TEST_DATABASE_URL")
+
 if not TEST_DATABASE_URL:
     TEST_DATABASE_URL = os.environ["DATABASE_URL"]
 
