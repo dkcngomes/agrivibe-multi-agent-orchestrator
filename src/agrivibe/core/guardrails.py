@@ -172,7 +172,7 @@ class InputModeration(AgentMiddleware):
             return None
         try:
             flagged = await self.moderate(human[-1].text)
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001 - moderation failures fail open by design
             logger.warning("moderation failed, message let through: %s", redact_personal_data(str(error))) # Extension Case - SafetyNet - PIIFilter
             record("omni-moderation-service-unavailable-for-api-key", str(error))
             return None
