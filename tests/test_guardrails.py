@@ -37,7 +37,7 @@ def test_traces_never_store_a_phone_number():
     # The same rule is Langfuse's mask (core/tracing.py), applied to everything sent to Langfuse.
     data = {"input": "call +94 77 123 4567", "messages": [{"content": "or 0771234567"}]}
 
-    masked = redact_personal_data(data)
+    masked = redact_personal_data(data) # Extension Case - SafetyNet - PIIFilter
 
     assert masked == {"input": "call [REDACTED_PHONE]", "messages": [{"content": "or [REDACTED_PHONE]"}]}
 

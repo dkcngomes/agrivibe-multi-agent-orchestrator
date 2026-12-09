@@ -117,7 +117,7 @@ def get_answer_service() -> AnswerService:
     return AnswerService(
         rag_agent, 
         get_tracer(), 
-        get_observability(), 
+        get_observability(),
         settings.guardrails
     )
 
@@ -141,7 +141,7 @@ def build_chat_service(
     """
     model = create_chat_model(settings)
     # the guardrails each agent needs (core/guardrails.py). GUARDRAILS=false leaves only the error counter.
-    specialist_guards = specialist_guardrails(settings)
+    specialist_guards = specialist_guardrails(settings) # Extension Case - SafetyNet - promptOverrideGuard
     weather_agent = build_weather_agent(
         model, fieldsat, [*specialist_guards, *prompt_tracing(settings, "agrivibe-weather", fieldsat.prompt(WEATHER_PROMPT))]
     )

@@ -38,9 +38,9 @@ class Settings(BaseSettings):
     pinecone_cloud: str = "aws"
     pinecone_region: str = "us-east-1"
 
-    chunk_size: int = 1000
+    chunk_size: int = 800
     chunk_overlap: int = 150
-    search_k: int = 4
+    search_k: int = 3
 
     # Two-stage retrieval: fetch RERANK_CANDIDATES chunks, re-score them with a
     # cross-encoder and keep the best SEARCH_K. "none" skips the second stage.

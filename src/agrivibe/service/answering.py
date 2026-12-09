@@ -86,7 +86,7 @@ def to_source(doc: Document) -> Source:
         source=meta["source"],
         page=meta["page"],
         category=meta["category"],
-        text=redact_personal_data(doc.page_content),
+        text=redact_personal_data(doc.page_content), # Extension Case - SafetyNet - PIIFilter
         rerank_score=meta.get("rerank_score"),
     )
 
@@ -127,7 +127,7 @@ class AnswerService:
         
         # Begin recording events for observability and tracing
         events = start_recording()
-        safe_question = redact_personal_data(question)
+        safe_question = redact_personal_data(question) # Extension Case - SafetyNet - PIIFilter
         if PHONE.search(question):
             record("phone_redacted", "Redacted a mobile number from the farmer's question")
         if NIC.search(question):
@@ -138,7 +138,7 @@ class AnswerService:
             trace_id, tracer = self.observability.new_trace() # Start a new trace for this turn if observability is enabled
 
         # Guardrails check: block prompt override or system-prompt extraction requests    
-        if self.guardrails and is_prompt_override(safe_question):
+        if self.guardrails and is_prompt_override(safe_question): # Extension Case - SafetyNet - PIIFilter
             record("prompt_override", "Blocked an instruction override or system-prompt extraction request")
             if self.observability is not None and trace_id is not None:
                 self.observability.record_events(trace_id, events)
@@ -166,7 +166,7 @@ class AnswerService:
         # Redact personal data from the sentences and record if any redaction occurred
         raw_sentences = answer.sentences if found else []
         sentences = [
-            sentence.model_copy(update={"sentence": redact_personal_data(sentence.sentence)})
+            sentence.model_copy(update={"sentence": redact_personal_data(sentence.sentence)}) # Extension Case - SafetyNet - PIIFilter
             for sentence in raw_sentences
         ]
         # Record if any personal data was redacted from the sentences
@@ -182,11 +182,12 @@ class AnswerService:
             answer=" ".join(f"{s.sentence} [{', '.join(s.citations)}]" for s in sentences) if found else NOT_FOUND,
             sentences=[AnswerSentence(sentence=s.sentence, citations=s.citations) for s in sentences],
             sources=[to_source(doc) for chunk_id, doc in retrieved_chunks(messages).items() if chunk_id in cited],
-            searches=redact_personal_data(search_queries(messages)), # Redact personal data from the search queries to ensure no personal data is returned
+            # Redact personal data from the search queries to ensure no personal data is returned
+            searches=redact_personal_data(search_queries(messages)), # Extension Case - SafetyNet - PIIFilter
         )
         raw_answer = response.answer
-        response.answer = redact_personal_data(response.answer) # Redact personal data from the answer to ensure no personal data is returned
-
+        # Redact personal data from the answer to ensure no personal data is returned
+        response.answer = redact_personal_data(response.answer) # Extension Case - SafetyNet - PIIFilter
         # Record if any personal data was redacted from the answer and log it for observability
         if response.answer != raw_answer:
             record("personal_data_redacted", "Redacted personal data from FieldOracle output") 

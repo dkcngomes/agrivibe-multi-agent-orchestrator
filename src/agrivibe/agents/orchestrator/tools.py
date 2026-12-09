@@ -48,7 +48,7 @@ def as_text(finding: Finding) -> str:
 
 def failed(error: Exception) -> Finding:
     """The finding for a specialist that raised, so one broken specialist does not end the whole answer."""
-    safe_error = redact_personal_data(str(error))
+    safe_error = redact_personal_data(str(error)) # Extension Case - SafetyNet - PIIFilter
     return Finding(summary=f"This agent failed and returned nothing ({safe_error}).", data={})
 
 
@@ -118,7 +118,7 @@ def make_specialist_tools(weather_agent, farm_context_agent, knowledge_agent, ad
             report = result["structured_response"]  # a FieldReport
             finding = Finding(summary=report.summary, data=report.data or {})
         except Exception as error:  # noqa: BLE001 - preserve agent-level recovery while sanitizing the error
-            logger.error("%s failed: %s", agent.name, redact_personal_data(str(error)))
+            logger.error("%s failed: %s", agent.name, redact_personal_data(str(error))) # Extension Case - SafetyNet - PIIFilter
             finding = failed(error)
         return save_finding(name, finding, runtime)
 
@@ -175,7 +175,7 @@ def make_specialist_tools(weather_agent, farm_context_agent, knowledge_agent, ad
                 sources=cited_sources(result["messages"], citations),
             )
         except Exception as error:  # noqa: BLE001 - preserve agent-level recovery while sanitizing the error
-            logger.error("%s failed: %s", knowledge_agent.name, redact_personal_data(str(error)))
+            logger.error("%s failed: %s", knowledge_agent.name, redact_personal_data(str(error))) # Extension Case - SafetyNet - PIIFilter
             finding = failed(error)
         return save_finding("knowledge", finding, runtime)
     
@@ -203,7 +203,7 @@ def make_specialist_tools(weather_agent, farm_context_agent, knowledge_agent, ad
             result = await advisory_agent.ainvoke({"messages": [{"role": "user", "content": task}]})
             return result["messages"][-1].text
         except Exception as error:  # noqa: BLE001 - preserve agent-level recovery while sanitizing the error
-            logger.error("%s failed: %s", advisory_agent.name, redact_personal_data(str(error)))
+            logger.error("%s failed: %s", advisory_agent.name, redact_personal_data(str(error))) # Extension Case - SafetyNet - PIIFilter
             return failed(error)["summary"]
 
     return [ask_weather_agent, ask_farm_context_agent, ask_knowledge_agent, ask_advisory_agent]

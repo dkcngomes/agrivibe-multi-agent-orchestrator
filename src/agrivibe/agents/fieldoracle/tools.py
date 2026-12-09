@@ -34,8 +34,8 @@ def format_passages(docs: list[Document]) -> str:
         header = f"[{doc.id}] {meta['source']}, page {meta['page']}"
         # A passage is untrusted data. Remove instruction-like lines before it reaches a model,
         # and keep the artifact in sync so citations cannot expose the removed text later.
-        clean_text = strip_instruction_lines(doc.page_content, f"FieldOracle {doc.id or meta['source']}")
-        clean_text = redact_personal_data(clean_text)
+        clean_text = strip_instruction_lines(doc.page_content, f"FieldOracle {doc.id or meta['source']}") # Extension Case - SafetyNet - promptOverrideGuard
+        clean_text = redact_personal_data(clean_text)  # Extension Case - SafetyNet - PIIFilter
         if clean_text != doc.page_content:
             doc.page_content = clean_text
         blocks.append(header + "\n" + clean_text)
@@ -99,7 +99,7 @@ def make_search_tool(vector_store: VectorStore, k: int, reranker: Reranker | Non
             The passages as text for the model, and the documents themselves as the artifact.
         """
         docs = [
-            doc.model_copy(update={"page_content": redact_personal_data(doc.page_content)})
+            doc.model_copy(update={"page_content": redact_personal_data(doc.page_content)}) # Extension Case - SafetyNet - PIIFilter
             for doc, _score in search_chunks(vector_store, query, k, category, reranker)
         ]
         # The model reads the text. The documents ride along as the artifact, in reranked
