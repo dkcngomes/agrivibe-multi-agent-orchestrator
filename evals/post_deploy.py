@@ -90,7 +90,7 @@ async def main(last: int) -> None:
     rows.sort(key=lambda r: r["pass"])
     print(f"{'':2} {'question':<62} reason")
     for r in rows:
-        print(f"{'✓' if r['pass'] else '✗':2} {r['question'][:60]:<62} {r['reason'][:90]}")
+        print(f"{'✓' if r['pass'] else '✗':2} {r['question'][:60]:<62} {r['reason'][:150]}")
     passed = sum(r["pass"] for r in rows)
     print(f"\n{passed}/{len(rows)} passed · {result.total_scores_created} scores written to Langfuse "
           f"(post_deploy_quality)")

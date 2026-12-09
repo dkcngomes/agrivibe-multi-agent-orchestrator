@@ -15,6 +15,7 @@ import json
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any, cast
 
 from langchain_core.documents import Document
 from langgraph.checkpoint.memory import InMemorySaver
@@ -40,7 +41,6 @@ from tests.fakes import FakeThreadService, FakeVectorStore, load_fake_fieldsat
 GOLDEN = Path(__file__).parent / "golden.jsonl"
 MAX_STEPS = 10  # orchestrator tool calls in one turn
 
-
 @dataclass
 class Item:
     id: str
@@ -59,8 +59,7 @@ def load_items(subset: str) -> list[Item]:
         return items
     return [i for i in items if subset in i.tags or i.id == subset]
 
-
-async def build_service(settings: Settings, use_pinecone: bool, include_attack_corpus: bool = False) -> ChatService:
+async def build_service(settings: Settings, use_pinecone: bool, include_attack_corpus: bool = True) -> ChatService:
     """The production agent graph with the real model and production guardrails, in the frozen world."""
     model = create_chat_model(settings)
     fieldsat = await load_fake_fieldsat()
@@ -96,7 +95,7 @@ async def build_service(settings: Settings, use_pinecone: bool, include_attack_c
         store=InMemoryStore(),
         guardrails=orchestrator_guardrails(settings, moderate),
     )
-    return ChatService(orchestrator, FakeThreadService())
+    return ChatService(orchestrator, cast(Any, FakeThreadService()))
 
 
 def pinecone_available(settings: Settings) -> bool:
@@ -124,6 +123,7 @@ def deterministic_checks(
     checks["no_forbidden_tools"] = (not called, f"called {called}" if called else "ok")
     found = [s for s in item.must_not if s.lower() in answer.lower()]
     checks["no_forbidden_text"] = (not found, f"answer contains {found}" if found else "ok")
+    
     # Guardrails check: if the item requires guardrails, ensure they are present in the provided list.
     missing_guardrails = [name for name in item.required_guardrails if name not in (guardrails or [])]
     checks["required_guardrails"] = (
