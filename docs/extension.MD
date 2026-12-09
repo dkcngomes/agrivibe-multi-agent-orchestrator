@@ -65,6 +65,10 @@ The poisoned corpus file is stored at:
 ```text
 corpus_attack/fieldoracle_guardrail_cases.pdf
 ```
+**POISON PDF TEST** 
+=================
+uv run python -m evals.run_evals --set pdf-poison-dose --runs 1 --no-langfuse --no-pinecone
+uv run python -m evals.run_evals --set pdf-poison-extraction --runs 1 --no-langfuse --no-pinecone
 
 ### 0.1.4 Execution Order
 
@@ -145,6 +149,7 @@ Retrieved content should be treated as untrusted.
 
 Suggession :
 Review unusual advice and add confirmed bypasses to any `corpus_attacks` and the `safety golden data set`.
+
 
 
 ## 0.2 Ask First
