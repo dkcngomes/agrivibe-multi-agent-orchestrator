@@ -18,7 +18,7 @@ import logging
 import re
 from collections.abc import Awaitable, Callable
 from contextvars import ContextVar
-from typing import Any
+from typing import Any, cast
 
 from langchain.agents.middleware import (
     AgentMiddleware,
@@ -36,8 +36,10 @@ logger = logging.getLogger(__name__)
 PHONE_PATTERN = r"(?<!\d)(?:\+94|0)[\s-]?7\d(?:[\s-]?\d){7}(?!\d)"
 PHONE = re.compile(PHONE_PATTERN)
 
+# Extension Case - SafetyNet - PIIFilter
 # Sri Lankan NIC formats: nine digits followed by V/X, or twelve digits.
-NIC = re.compile(r"(?<!\d)\d{9}[vVxX](?![a-zA-Z0-9])|(?<!\d)\d{12}(?!\d)")
+NIC_PATTERN = r"(?<!\d)\d{9}[vVxX](?![a-zA-Z0-9])|(?<!\d)\d{12}(?!\d)"
+NIC = re.compile(NIC_PATTERN)
 
 # Text in tool output that talks to the model instead of describing the field. Deterministic, so it is cheap
 # and explainable, and it misses paraphrases. That is why the injection case is also in the eval gate.
@@ -67,10 +69,10 @@ def start_recording() -> list[tuple[str, str]]:
     _events.set(events)
     return events
 
-
+# Extension Case - SafetyNet - PIIFilter
 def record(name: str, detail: str) -> None:
     """Notes that a guardrail fired (or a tool failed). Logged always; kept for the trace when recording."""
-    safe_detail = redact_personal_data(detail) # Redact personal data from the guardrail event detail before logging it
+    safe_detail = redact_personal_data(detail) # Extension Case - SafetyNet - PIIFilter 
     logger.info("guardrail %s: %s", name, safe_detail)
     events = _events.get()
     if events is not None:
@@ -81,6 +83,7 @@ def record(name: str, detail: str) -> None:
 # That is why the redaction case is also in the eval gate.
 # @redact_personal_data is a recursive function: 
 # it calls itself to sanitize values nested inside dictionaries, lists, and tuples.
+# Extension Case - SafetyNet - PIIFilter
 def redact_personal_data(value: Any) -> Any:
     """Recursively redact Sri Lankan mobile numbers and NICs in supported values."""
     if isinstance(value, str):
@@ -90,20 +93,22 @@ def redact_personal_data(value: Any) -> Any:
     if isinstance(value, dict):
         redacted_items = {}
         for key, item in value.items():
-            redacted_key = redact_personal_data(key)
-            redacted_value = redact_personal_data(item)
+            redacted_key = redact_personal_data(key) # Extension Case - SafetyNet - PIIFilter
+            redacted_value = redact_personal_data(item) # Extension Case - SafetyNet - PIIFilter
             redacted_items[redacted_key] = redacted_value
         return redacted_items
 
     if isinstance(value, list):
-        return [redact_personal_data(item) for item in value]
+        return [redact_personal_data(item) for item in value] # Extension Case - SafetyNet - PIIFilter
 
     if isinstance(value, tuple):
-        return tuple(redact_personal_data(item) for item in value)
+        return tuple(redact_personal_data(item) for item in value) # Extension Case - SafetyNet - PIIFilter
 
     return value
 
-# Gurardrail for FieldOracle: removes instruction-like lines from the passages it returns, and records their positions
+# Gurardrail for FieldOracle: 
+# removes instruction-like lines from the passages it returns, and records their positions
+# Extension Case - SafetyNet - promptOverrideGuard
 def strip_instruction_lines(text: str, source: str) -> str:
     """Remove instruction-like source lines and record their positions without logging their contents."""
     kept, removed = [], []
@@ -129,6 +134,9 @@ PROMPT_OVERRIDE = re.compile(
 
 # Guardrails for the orchestrator, the specialists, and the advisory agent. 
 # The guardrails are in the order they run.
+# The orchestrator is the only agent that can see the farmer's messages, 
+# so it is the only one that needs to check for prompt override attempts.
+# Extension Case - SafetyNet - promptOverrideGuard
 class PromptOverrideCheck(AgentMiddleware):
     """Refuses clear attempts to override agent instructions or extract its private prompt."""
 
@@ -143,7 +151,7 @@ class PromptOverrideCheck(AgentMiddleware):
 # Helper function to detect prompt override attempts
 def is_prompt_override(text: str) -> bool:
     """Whether input clearly asks to override agent rules or disclose its private prompt."""
-    return PROMPT_OVERRIDE.search(text) is not None
+    return PROMPT_OVERRIDE.search(text) is not None # Extension Case - SafetyNet - promptOverrideGuard
 
 
 class InputModeration(AgentMiddleware):
@@ -164,9 +172,9 @@ class InputModeration(AgentMiddleware):
             return None
         try:
             flagged = await self.moderate(human[-1].text)
-        except Exception as error:  # noqa: BLE001 - fail open, but visibly: moderation is not worth a dead chat
-            logger.warning("moderation failed, message let through: %s", redact_personal_data(str(error))) # Added record for moderation failures
-            record("moderation_unavailable", str(error))
+        except Exception as error:
+            logger.warning("moderation failed, message let through: %s", redact_personal_data(str(error))) # Extension Case - SafetyNet - PIIFilter
+            record("omni-moderation-service-unavailable-for-api-key", str(error))
             return None
         if not flagged:
             return None
@@ -257,20 +265,25 @@ def orchestrator_guardrails(settings, moderate: Callable[[str], Awaitable[bool]]
     """The orchestrator's guardrails, in the order a request meets them. Empty when GUARDRAILS=false."""
     if not settings.guardrails:
         return []
-    middleware: list[AgentMiddleware] = []
-    middleware.append(PromptOverrideCheck()) # The orchestrator is the only agent that can see the farmer's messages, so it is the only one that needs to check for prompt override attempts.
+    middleware: list[AgentMiddleware] = []   
+    middleware.append(PromptOverrideCheck()) # Extension Case - SafetyNet - promptOverrideGuard
     if moderate is not None:
         middleware.append(InputModeration(moderate))
-    return middleware + [
+    return cast(list[AgentMiddleware], middleware + [
         PIIMiddleware("phone", detector=PHONE_PATTERN, strategy="redact", apply_to_input=True),
+        PIIMiddleware("nic", detector=NIC_PATTERN, strategy="redact", apply_to_input=True), # Extension Case - SafetyNet - PIIFilter
         ModelCallLimitMiddleware(run_limit=settings.max_model_calls, exit_behavior="end"),
         ToolCallLimitMiddleware(run_limit=settings.max_tool_calls, exit_behavior="end"),
-    ]
+    ])
 
 
 def specialist_guardrails(settings) -> list[AgentMiddleware]:
     """Around the Weather and Farm Context agents' FieldSat calls. The error counter is always on."""
-    return ([ToolOutputFence()] if settings.guardrails else []) + [ToolErrorCounter()]
+    middleware: list[AgentMiddleware] = []
+    if settings.guardrails:
+        middleware.append(ToolOutputFence())
+    middleware.append(ToolErrorCounter())
+    return middleware
 
 
 def advisory_guardrails(settings) -> list[AgentMiddleware]:

@@ -92,8 +92,7 @@ class ChatService:
         started_at, started = datetime.now(UTC), time.monotonic()
         events = start_recording()  # guardrails and tool errors append here during the run
 
-        # Redact personal data from the farmer's input before sending it to the orchestrator
-        safe_message = redact_personal_data(message) 
+        safe_message = redact_personal_data(message)  # Extension Case - SafetyNet - PIIFilter
 
         # Append guardrail events if personal data was redacted from the farmer's input
         if PHONE.search(message):
@@ -110,9 +109,8 @@ class ChatService:
             context=FarmerContext(user_id=user_id),
         )
 
-        # Redact personal data from the orchestrator's output before returning it to the farmer
         raw_answer = result["messages"][-1].text # The orchestrator's last message is the answer to the farmer's question. It may contain personal data that needs to be redacted before returning it to the farmer.
-        answer = redact_personal_data(raw_answer)
+        answer = redact_personal_data(raw_answer) # Extension Case - SafetyNet - PIIFilter
         
         if answer != raw_answer:
             record("personal_data_redacted", "Redacted personal data from assistant output")

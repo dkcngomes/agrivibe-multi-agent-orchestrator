@@ -36,7 +36,7 @@ def create_langfuse(settings: Settings) -> Langfuse | None:
         secret_key=settings.langfuse_secret_key.get_secret_value(),
         base_url=settings.langfuse_base_url,
         environment=settings.langfuse_environment,
-        mask=lambda *, data, **_: redact_personal_data(data),
+        mask=lambda *, data, **_: redact_personal_data(data), # Extension Case - SafetyNet - PIIFilter
     )
 
 def create_tracer(settings: Settings) -> CallbackHandler | None:
