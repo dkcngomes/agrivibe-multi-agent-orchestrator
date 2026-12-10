@@ -7,9 +7,23 @@ Year : 2026
 """Bodies for POST /chat. A Turn is also what GET /threads/{thread_id} returns for each past message."""
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
+
+
+# Extension Case - AskFirst - incompleteInfo
+# New properties for the Turn model to handle clarification state when 
+# a decision question is asked and more information is needed from the farmer.
+class ClarificationState(BaseModel):
+    """The details still being gathered for a decision question."""
+
+    question_type: Literal["decision"] = "decision"
+    intent: str
+    field: str | None = None
+    problem: str | None = None
+    questions_asked: int = 0
+    awaiting: Literal["field", "problem"]
 
 
 class ChatRequest(BaseModel):
@@ -43,6 +57,8 @@ class Turn(BaseModel):
 
     message: str
     answer: str
+    # Extension Case - AskFirst - incompleteInfo 
+    status: Literal["answered", "needs_clarification"] = "answered"  # default to answered, but can be set to needs_clarification if more info is needed
     guardrails: list[str] = Field(
         default_factory=list,
         description="Guardrails or tool-error checks that fired during this turn.",
@@ -53,6 +69,9 @@ class Turn(BaseModel):
     requirements: dict[str, str] | None = Field(
         description="What the orchestrator saved about the farmer's need: field_id, crop, problem, timeframe."
     )
+    # Exclude clarification state from the response unless needed.
+    # Optional field to hold clarification state if the turn requires more information from the farmer.
+    clarification: ClarificationState | None = Field(default=None, exclude=True)  # Extension Case - AskFirst - incompleteInfo 
     findings: dict[str, Finding] = Field(
         description="What each specialist reported for this message, by name: weather, farm_context, knowledge."
     )

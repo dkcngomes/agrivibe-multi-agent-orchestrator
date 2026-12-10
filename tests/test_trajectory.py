@@ -43,7 +43,7 @@ def no_repeats(path: list[str]) -> bool:
 def test_fertiliser_question_follows_the_expected_path(client, vector_store):
     _, models = use_orchestrator(vector_store, **FERTILISER_SCRIPT)
 
-    body = chat(client, f"Should I fertilise {MINNERIYA} this week?")
+    body = chat(client, f"Should I fertilise {MINNERIYA} for leaf blast this week?")
 
     assert tool_path(body) == EXPECTED
     assert no_repeats(tool_path(body))
@@ -52,8 +52,10 @@ def test_fertiliser_question_follows_the_expected_path(client, vector_store):
 
 def test_the_advisory_agent_is_last_and_its_answer_is_the_reply(client, vector_store):
     use_orchestrator(vector_store, **FERTILISER_SCRIPT)
-
-    body = chat(client, f"Should I fertilise {MINNERIYA} this week?")
+    # Extension Case - AskFirst - incompleteInfo
+    # The orchestrator asks the Weather Agent first, then the Advisory Agent, 
+    # and the Advisory Agent's answer is the final answer to the farmer when all the required information is provided in question
+    body = chat(client, f"Should I fertilise {MINNERIYA} for leaf blast this week?")
 
     assert tool_path(body)[-1] == "ask_advisory_agent"
     assert body["answer"].startswith("Wait. Heavy rain is expected")

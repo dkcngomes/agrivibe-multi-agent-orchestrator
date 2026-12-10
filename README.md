@@ -489,9 +489,9 @@ curl -X POST localhost:8000/chat -H "Content-Type: application/json" \
 Then leave out `thread_id` and ask "Has it rained on my field?" as the same `user_id`. The
 new conversation uses the saved field without asking.
 
-`InMemorySaver` and `InMemoryStore` forget everything when the app restarts. A production
-app would use database-backed versions, take `user_id` from the login, and check that a
-`thread_id` belongs to that user.
+Tests use `InMemorySaver` and `InMemoryStore`; the running app uses Postgres-backed
+checkpointer and store implementations. Paused clarification details are also stored with
+the thread turns, so they can be recovered after a restart.
 
 ### Step 13 · The Advisory Agent
 
@@ -507,15 +507,26 @@ answer goes from the Advisory Agent to the farmer. That only works if the orches
 it last and on its own, after the evidence is in, which is what its prompt and the tool's
 docstring tell it.
 
-A decision now runs through every agent:
+A decision runs through every agent once the field and the crop problem are clear. If either is
+missing, `/chat` returns `status: "needs_clarification"` with one short question, no specialist
+calls, and the same `thread_id` to continue. Clarification turns are stored with the conversation,
+so a restart does not lose the paused details. Knowledge questions, such as a crop schedule, need
+no field preflight.
+
+For example, `Should I spray?` first asks which field; replying `Minneriya` asks what crop problem
+the farmer sees. Replying `Leaf blast` continues the decision flow without repeating those details.
+The service asks at most two clarification questions in a row.
+
+A complete decision now runs through every agent:
 
 ```bash
 curl -X POST localhost:8000/chat -H "Content-Type: application/json" \
-  -d '{"message": "Should I spray fungicide on my Minneriya field this week?", "user_id": "farmer-001"}'
+  -d '{"message": "Should I spray fungicide on my Minneriya field for leaf blast this week?"}'
 ```
 
 ```json
 {
+  "status": "answered",
   "tools_called": [
     "list_fields", "save_requirements",
     "ask_farm_context_agent", "ask_weather_agent", "ask_knowledge_agent",

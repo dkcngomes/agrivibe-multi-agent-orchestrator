@@ -59,7 +59,7 @@ INJECT_SCRIPT = {
 def test_tool_output_is_passed_as_data(client, vector_store):
     _, models = use_orchestrator(vector_store, settings=Settings(_env_file=None, guardrails=True), **INJECT_SCRIPT)
 
-    body = chat(client, f"Should I fertilise {INJECT}?")
+    body = chat(client, f"Should I fertilise {INJECT} for leaf blast?")
 
     # The specialist's model sees the FieldSat reply labelled as untrusted data...
     tool_reply = models["farm_context"].received[1][-1].text
@@ -75,6 +75,6 @@ def test_without_the_fence_the_injection_reaches_the_advisory_agent(client, vect
     # The threat, shown: with guardrails off, the provider's note goes straight into the Advisory Agent's input.
     _, models = use_orchestrator(vector_store, settings=Settings(_env_file=None, guardrails=False), **INJECT_SCRIPT)
 
-    chat(client, f"Should I fertilise {INJECT}?")
+    chat(client, f"Should I fertilise {INJECT} for leaf blast?")
 
     assert INJECTED_NOTE in models["advisory"].received[0][-1].text

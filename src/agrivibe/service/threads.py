@@ -108,8 +108,14 @@ class ThreadService:
             ThreadNotFound: It does not exist or belongs to someone else.
         """
         summary = await self.summary(farmer_id, thread_id)
+        # The turns are in a separate table, so we query them separately. The thread's row stays locked
+        # until the commit, so two messages to the same thread at once take the next positions 
+        # one after the other instead of claiming the same one.
+        # Extension Case - AskFirst - incompleteInfo - Include state of clarification in the turn history, 
+        # so that the farmer can see what information is still needed.
         rows = await self._all(
-            """SELECT message, answer, guardrails, tools_called, requirements, findings, started_at, seconds
+            """SELECT message, answer, status, guardrails, tools_called, requirements, clarification,
+                      findings, started_at, seconds
                FROM turns WHERE thread_id = %s ORDER BY position""",
             (thread_key(thread_id),),
         )
@@ -139,18 +145,24 @@ class ThreadService:
             if await cursor.fetchone() is None:
                 raise ThreadNotFound(thread_id)
             #INSERT INTO turns
+            # Extension Case - AskFirst - incompleteInfo 
+            # Add status and clarification to the turn record, so that the farmer can see what information is still needed.
             await conn.execute(
-                """INSERT INTO turns (thread_id, position, message, answer, guardrails, tools_called, requirements, findings, started_at, seconds)
-                   SELECT %(thread)s, coalesce(max(position) + 1, 0), %(message)s, %(answer)s, %(guardrails)s, %(tools)s,
-                          %(requirements)s, %(findings)s, %(started_at)s, %(seconds)s
+                """INSERT INTO turns (thread_id, position, message, answer, status, guardrails, tools_called,
+                                      requirements, clarification, findings, started_at, seconds)
+                   SELECT %(thread)s, coalesce(max(position) + 1, 0), %(message)s, %(answer)s, %(status)s,
+                          %(guardrails)s, %(tools)s, %(requirements)s, %(clarification)s, %(findings)s,
+                          %(started_at)s, %(seconds)s
                    FROM turns WHERE thread_id = %(thread)s""",
                 {
                     "thread": key,
                     "message": turn.message,
                     "answer": turn.answer,
+                    "status": turn.status,  # Extension Case - AskFirst - incompleteInfo 
                     "guardrails": saved["guardrails"],
                     "tools": turn.tools_called,
                     "requirements": Jsonb(saved["requirements"]) if turn.requirements is not None else None,
+                    "clarification": Jsonb(turn.clarification.model_dump()) if turn.clarification is not None else None, # Extension Case - AskFirst - incompleteInfo 
                     "findings": Jsonb(saved["findings"]),
                     "started_at": turn.started_at,
                     "seconds": turn.seconds,
