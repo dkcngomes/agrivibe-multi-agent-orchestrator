@@ -680,3 +680,8 @@ uv run python -m evals.promote_trace --worst --id new-case --expect "Describe th
 ```
 
 The promotion command updates `evals/golden.jsonl` and, when Langfuse is configured, the `agrivibe-golden` dataset. Langfuse traces use the configured environment; phone numbers are redacted before storage.
+
+
+Copyright (c) 2026 D.K.C.N Gomes
+Created for [AI Engineer (GenAI 3.0)], [STEMLINK].
+All rights reserved. No permission is granted to reuse or redistribute this work.
