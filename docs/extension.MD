@@ -201,3 +201,10 @@ Paused clarification details are saved with the conversation in the database, so
 9. It asks at most two clarification questions in a row. If the details are still missing
    after that, it stops asking and returns a message saying it needs both details before it
    can assess the decision.
+
+
+## Live services
+
+- **Web app:** <https://agrivibe-gradio-frontend.onrender.com/>
+- **MCP server:** <https://agrivibe-mcp-server.onrender.com/mcp/>
+- **API backend:** <https://agrivibe-multi-agent-orchestrator.onrender.com/>
