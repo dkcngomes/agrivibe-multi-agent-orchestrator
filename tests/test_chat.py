@@ -40,6 +40,9 @@ def use_orchestrator(vector_store, settings=None, moderate=None, **replies):
     names = ["orchestrator", "weather", "farm_context", "knowledge", "advisory"]
     models = {name: ScriptedChatModel(replies=list(replies.get(name, []))) for name in names}
     fieldsat = asyncio.run(load_fake_fieldsat())
+    # Extension Case - AskFirst - incompleteInfo
+    # The vector store is passed in, but the InMemoryStore is used for the orchestrator's own state. 
+    store = InMemoryStore() 
     specialist_guards = specialist_guardrails(settings) if settings else []
     agent = build_orchestrator(
         models["orchestrator"],
@@ -49,7 +52,9 @@ def use_orchestrator(vector_store, settings=None, moderate=None, **replies):
         build_fieldoracle_agent(models["knowledge"], vector_store),
         build_advisory_agent(models["advisory"], advisory_guardrails(settings) if settings else []),
         checkpointer=InMemorySaver(),
-        store=InMemoryStore(),
+        # Extension Case - AskFirst - incompleteInfo - The saved store is used to keep track of the farmer's 
+        # saved field and crop problem, so that the orchestrator can ask for clarification if needed.
+        store=store, 
         guardrails=orchestrator_guardrails(settings, moderate) if settings else [],
     )
     service = ChatService(agent, FakeThreadService(getattr(agent, "checkpointer", None)))
@@ -244,7 +249,7 @@ def test_a_decision_ends_with_the_advisory_agent(client, vector_store):
     _, models = use_orchestrator(
         vector_store,
         orchestrator=[
-            calls(("save_requirements", {**REQUIREMENTS, "problem": "spray fungicide", "timeframe": "this week"})),
+            calls(("save_requirements", {**REQUIREMENTS, "problem": "leaf blast", "timeframe": "this week"})),
             calls(("ask_farm_context_agent", {"task": "NDVI trend over 14 days"}),
                   ("ask_weather_agent", {"task": "Rain last week and next 48 hours"}),
                   ("ask_knowledge_agent", {"question": "When should paddy be sprayed?"})),
@@ -261,7 +266,9 @@ def test_a_decision_ends_with_the_advisory_agent(client, vector_store):
         advisory=[AIMessage(content=f"Wait. Heavy rain is expected (weather) and spray washes off [{passage}].")],
     )
 
-    body = chat(client, "Should I spray my Minneriya field this week?")
+    # Extension Case - AskFirst - incompleteInfo
+    # Ask ambiguously, so the orchestrator has to clarify the field and crop problem before it can make a decision.
+    body = chat(client, "Should I spray my Minneriya field for leaf blast this week?")
 
     assert body["tools_called"][-1] == "ask_advisory_agent"
     # return_direct: the Advisory Agent's answer is the reply, with no extra orchestrator turn.
@@ -276,3 +283,84 @@ def test_a_decision_ends_with_the_advisory_agent(client, vector_store):
     assert "weather:\n46 mm of rain expected in 48 hours.\nData: {" in sent
     assert '"heavy_rain_expected": true' in sent
     assert f"knowledge:\nDo not spray before rain. [{passage}]" in sent
+
+# Extension Case - AskFirst - incompleteInfo
+def test_decision_clarifies_before_any_agent_and_resumes_with_details(client, vector_store):
+    _, models = use_orchestrator(
+        vector_store,
+        orchestrator=[AIMessage(content="Check the label and local guidance before spraying.")],
+    )
+
+    first = chat(client, "Should I spray?")
+    second = chat(client, "Minneriya", thread_id=first["thread_id"])
+
+    assert first["status"] == second["status"] == "needs_clarification"
+    assert first["answer"] == "Which field is this about?"
+    assert second["answer"] == "What problem are you seeing on the crop?"
+    assert first["thread_id"] == second["thread_id"]
+    assert models["orchestrator"].calls == 0
+    assert all(model.calls == 0 for name, model in models.items() if name != "orchestrator")
+
+    third = chat(client, "Leaf blast", thread_id=first["thread_id"])
+
+    assert third["status"] == "answered"
+    assert third["answer"] == "Check the label and local guidance before spraying."
+    assert models["orchestrator"].calls == 1
+    sent = models["orchestrator"].received[0]
+    assert any("Should I spray?" in message.text for message in sent)
+    assert any("Farmer's field: Minneriya" in message.text for message in sent)
+    assert any("Farmer's crop problem: Leaf blast" in message.text for message in sent)
+    history = client.get(f"/threads/{first['thread_id']}").json()["history"]
+    assert [turn["status"] for turn in history] == [
+        "needs_clarification", "needs_clarification", "answered",
+    ]
+    assert history[-1]["message"] == "Leaf blast"
+
+# Extension Case - AskFirst - incompleteInfo
+def test_knowledge_question_does_not_require_a_field(client, vector_store):
+    use_orchestrator(vector_store, orchestrator=[AIMessage(content="Top dressing is due at the recommended crop stage.")])
+
+    body = chat(client, "When is the first top dressing due?")
+
+    assert body["status"] == "answered"
+    assert body["answer"] == "Top dressing is due at the recommended crop stage."
+
+# Extension Case - AskFirst - incompleteInfo
+def test_saved_field_is_not_asked_again_for_a_decision(client, vector_store):
+    replies = dict(FIELD_STATE)
+    replies["orchestrator"] = FIELD_STATE["orchestrator"] + [
+        AIMessage(content="Field blast symptoms need confirmation before spraying."),
+        AIMessage(content="Check the label and local guidance before spraying."),
+    ]
+    _, models = use_orchestrator(vector_store, **replies)
+
+    first = chat(client, "Is my Minneriya field stressed?")
+    follow_up = chat(client, "Should I spray?")
+
+    assert follow_up["status"] == "needs_clarification"
+    assert follow_up["answer"] == "What problem are you seeing on the crop?"
+    assert follow_up["thread_id"] != first["thread_id"]
+    assert models["orchestrator"].calls == 3
+
+# Extension Case - AskFirst - incompleteInfo
+def test_generic_field_reference_does_not_count_as_a_problem(client, vector_store):
+    _, models = use_orchestrator(vector_store)
+
+    body = chat(client, "Should I spray for my field?")
+
+    assert body["status"] == "needs_clarification"
+    assert body["answer"] == "Which field is this about?"
+    assert models["orchestrator"].calls == 0
+
+# Extension Case - AskFirst - incompleteInfo
+def test_clarification_never_asks_more_than_twice(client, vector_store):
+    _, models = use_orchestrator(vector_store)
+
+    first = chat(client, "Should I spray?")
+    second = chat(client, "I don't know", thread_id=first["thread_id"])
+    third = chat(client, "Still not sure", thread_id=first["thread_id"])
+
+    assert first["answer"] == second["answer"] == "Which field is this about?"
+    assert third["status"] == "answered"
+    assert "?" not in third["answer"]
+    assert models["orchestrator"].calls == 0
