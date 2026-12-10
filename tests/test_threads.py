@@ -4,10 +4,20 @@ Maintained By : D.K.C.N Gomes
 Year : 2026
 """
 
+import asyncio
+from datetime import UTC, datetime
+from uuid import uuid4
+
 import psycopg
 from langchain_core.messages import AIMessage
+from langgraph.checkpoint.memory import InMemorySaver
+from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
+from psycopg_pool import AsyncConnectionPool
 
+from agrivibe.models.chat import ClarificationState, Turn
+from agrivibe.models.farmer import Farmer
+from agrivibe.service.threads import ThreadService
 from tests.conftest import TEST_DATABASE_URL
 from tests.test_chat import FIELD_STATE, REQUIREMENTS, as_farmer, calls, chat, use_orchestrator
 
@@ -159,3 +169,50 @@ def test_a_specialist_task_still_names_the_saved_field(client, vector_store):
 
     assert client.get(f"/threads/{thread_id}").json()["history"][0]["requirements"]["field_id"] == REQUIREMENTS["field_id"]
     assert models["weather"].received[0][-1].text.startswith("Field: SL-PADDY-MINNERIYA")
+
+# Extension Case - AskFirst - incompleteInfo
+def test_paused_clarification_survives_recreating_thread_service():
+    thread_id = str(uuid4())
+    farmer_id = f"clarification-{thread_id}"
+
+    async def record_and_reload():
+        pool: AsyncConnectionPool = AsyncConnectionPool(
+            TEST_DATABASE_URL,
+            min_size=1,
+            max_size=2,
+            open=False,
+            kwargs={"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row},
+        )
+        await pool.open()
+        try:
+            threads = ThreadService(pool, InMemorySaver())
+            await threads.add_farmer(Farmer(id=farmer_id, name="Test Farmer"))
+            await threads.record_turn(
+                farmer_id,
+                thread_id,
+                Turn(
+                    message="Should I spray?",
+                    answer="Which field is this about?",
+                    status="needs_clarification",
+                    tools_called=[],
+                    requirements=None,
+                    clarification=ClarificationState(
+                        intent="Should I spray?",
+                        questions_asked=1,
+                        awaiting="field",
+                    ),
+                    findings={},
+                    started_at=datetime.now(UTC),
+                    seconds=0,
+                ),
+            )
+
+            resumed = await ThreadService(pool, InMemorySaver()).get(farmer_id, thread_id)
+            assert resumed.history[0].status == "needs_clarification"
+            assert resumed.history[0].clarification is not None
+            assert resumed.history[0].clarification.awaiting == "field"
+            await threads.delete(farmer_id, thread_id)
+        finally:
+            await pool.close()
+
+    asyncio.run(record_and_reload(), loop_factory=asyncio.SelectorEventLoop)
