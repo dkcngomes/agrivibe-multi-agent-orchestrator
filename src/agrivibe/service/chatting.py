@@ -19,41 +19,45 @@ from agrivibe.core.tracing import Observability, run_config
 from agrivibe.models.chat import ChatResponse, ClarificationState, Turn
 from agrivibe.service.threads import ThreadService
 
-# Extension Case - AskFirst - incompleteInfo - Constant for max number of iterations.
+# Extension Case - AskFirst - incompleteInfo - max number of iterations.
 MAX_CLARIFICATION_QUESTIONS = 2
 
-# Extension Case - AskFirst - incompleteInfo - Regex patterns to identify decision questions, field names, and crop problems.
-DECISION_ACTION = re.compile(r"\b(?:spray|apply|fertilis\w*|irrigat\w*|treat)\b", re.IGNORECASE)
+# Extension Case - AskFirst - incompleteInfo 
+# Regex patterns to identify decision questions, field names, and crop problems.
+DECISION_ACTION_PATTERN = re.compile(r"\b(?:spray|apply|fertilis\w*|irrigat\w*|treat)\b", re.IGNORECASE)
 
-DECISION_REQUEST = re.compile(r"\b(?:should|can|may|do i need to|is it safe to|recommend|advise)\b",re.IGNORECASE,)
+DECISION_REQUEST_PATTERN = re.compile(r"\b(?:should|can|may|do i need to|is it safe to|recommend|advise)\b",re.IGNORECASE,)
 
-KNOWLEDGE_QUESTION = re.compile(
+KNOWLEDGE_QUESTION_PATTERN = re.compile(
     r"^\s*(?:how much|how many|how to|how do i|when\b|what(?:'s|\s+is|\s+are|\s+rate|\s+dose|\s+amount))",
     re.IGNORECASE,
 )
 
-FIELD_ID = re.compile(r"\bSL-PADDY-[A-Z0-9-]+\b", re.IGNORECASE)
-
-NAMED_FIELD = re.compile( r"\b([A-Z][A-Za-z-]+(?:\s+[A-Z][A-Za-z-]+){0,2})\s+(?:paddy\s+)?fields?\b")
-
-FIELD_PREPOSITION = re.compile(r"\b(?:in|at|on)\s+([A-Z][A-Za-z-]+(?:\s+[A-Z][A-Za-z-]+)*)\b")
-
+# Try to find a described crop problem in the message, but avoid mistaking requested actions for problems.
 PROBLEM_CONTEXT = re.compile(r"\b(?:for|because of|due to|against)\s+(.+)", re.IGNORECASE)
 
+# try to see if the message contains a field name, either as a named field or in a prepositional phrase
+FIELD_ID = re.compile(r"\bSL-PADDY-[A-Z0-9-]+\b", re.IGNORECASE)
+FIELD_PREPOSITION = re.compile(r"\b(?:in|at|on)\s+([A-Z][A-Za-z-]+(?:\s+[A-Z][A-Za-z-]+)*)\b")
+NAMED_FIELD = re.compile( r"\b([A-Z][A-Za-z-]+(?:\s+[A-Z][A-Za-z-]+){0,2})\s+(?:paddy\s+)?fields?\b")
+
+# Try to remove timeframes from the problem description, as they are not relevant to the problem itself.
 TIMEFRAME = re.compile(r"\b(?:this week|next week|today|tomorrow|this season|now)\b.*$", re.IGNORECASE)
 
+# Try to identify messages that are empty or contain only a phrase indicating no detail, returning None in that case.
 NO_DETAIL = re.compile(r"^(?:i\s+)?(?:don't|do not|dont)\s+(?:know|sure)|^(?:none|no idea|not sure)$", re.IGNORECASE)
 
 # Extension Case - AskFirst - incompleteInfo
 # The following function checks if a message is a decision question by looking for both an action and a request in the message.
 def is_decision_question(message: str) -> bool:
     """Decisions need a field and a crop problem; knowledge questions need neither."""
-    if KNOWLEDGE_QUESTION.search(message):
+    if KNOWLEDGE_QUESTION_PATTERN.search(message):
         return False
-    return bool(DECISION_ACTION.search(message) and DECISION_REQUEST.search(message))
+    return bool(DECISION_ACTION_PATTERN.search(message) and DECISION_REQUEST_PATTERN.search(message))
 
 # Extension Case - AskFirst - incompleteInfo
-# The following function extracts a field name from a message, if present. It looks for named fields and prepositional phrases indicating a field.
+# The following function extracts a field name from a message, 
+# if present. It looks for named fields and prepositional phrases indicating a field.
 def extract_field(message: str) -> str | None:
     """Find a named field in an initial request; bare replies are handled by pending state."""
     match = FIELD_ID.search(message)
@@ -70,14 +74,15 @@ def extract_field(message: str) -> str | None:
     return None
 
 # Extension Case - AskFirst - incompleteInfo
-# The following function extracts a described crop problem from a message, if present. It avoids mistaking requested actions for problems.
+# The following function extracts a described crop problem from a message, if present. 
+# It avoids mistaking requested actions for problems.
 def extract_problem(message: str) -> str | None:
     """Find a described cause without mistaking the requested action (for example spraying) for it."""
     match = PROBLEM_CONTEXT.search(message)
     if not match:
         return None
     problem = match.group(1).split("?", maxsplit=1)[0]
-    problem = TIMEFRAME.sub("", problem)
+    problem = TIMEFRAME.sub("", problem) # remove timeframes from the problem description, as they are not relevant to the problem itself.
     problem = re.sub(r"\s+(?:on|in)\s+(?:my|the)\s+(?:paddy\s+)?fields?\b.*$", "", problem, flags=re.IGNORECASE)
     problem = problem.strip(" \t\r\n?.!,")
     if re.fullmatch(r"(?:my |the |this |that )?(?:field|farm|crop|paddy)(?: field)?", problem, re.IGNORECASE):
@@ -85,7 +90,8 @@ def extract_problem(message: str) -> str | None:
     return problem or None
 
 # Extension Case - AskFirst - incompleteInfo
-# The following function checks if a message is empty or contains only a phrase indicating no detail, returning None in that case.
+# The following function checks if a message is empty or contains 
+# only a phrase indicating no detail, returning None in that case.
 def clarification_detail(message: str) -> str | None:
     value = message.strip()
     return None if not value or NO_DETAIL.fullmatch(value) else value
@@ -97,6 +103,7 @@ def clarification_question(field: str | None, problem: str | None) -> str:
         return "Which field is this about?"
     if not problem:
         return "What problem are you seeing on the crop?"
+    # Validation: This function should only be called when either field or problem is missing. If both are present, it raises a ValueError.
     raise ValueError("A clarification question is only valid when a required detail is missing.")
 
 
@@ -210,15 +217,17 @@ class ChatService:
                 field = clarification_detail(safe_message)
             else:
                 problem = clarification_detail(safe_message)
+        # get saved field from store if the message is a decision question and no field is provided        
         elif is_decision_question(safe_message):
             saved = await self.store.aget(("farmers", user_id), "farm") if self.store is not None else None
             if saved is not None:
                 field = field or saved.value["field_id"]
-
+        # if a decision question is asked and either the field or problem is missing, ask for clarification
         if pending is not None or is_decision_question(safe_message):
             if not field or not problem:
                 if questions_asked < MAX_CLARIFICATION_QUESTIONS:
                     question = clarification_question(field, problem)
+                    # Extension Case - AskFirst - incompleteInfo The clarification state is updated with the new information
                     clarification = ClarificationState(
                         intent=intent,
                         field=field,
@@ -246,6 +255,7 @@ class ChatService:
                         self.observability.record_events(trace_id, events)
                     return ChatResponse(**turn.model_dump(), thread_id=thread_id)
 
+                # gracefully handle the case where the maximum number of clarification questions has been reached
                 answer = "I need both the field and the crop problem before I can assess this."
                 turn = Turn(
                     message=message_for_turn,
@@ -267,7 +277,8 @@ class ChatService:
                 return ChatResponse(**turn.model_dump(), thread_id=thread_id)
             
             # Extension Case - AskFirst - incompleteInfo If the pending clarification state is not None,
-            # the safe_message is constructed to include the intent, field, and problem, so that
+            # the safe_message is constructed to include the intent, field, and problem, 
+            # so that the orchestrator has all the necessary information to provide a response.
             if pending is not None:
                 safe_message = (
                     f"{intent}\n\nFarmer's field: {field}\nFarmer's crop problem: {problem}"
