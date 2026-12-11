@@ -4,20 +4,23 @@ Maintained By : D.K.C.N Gomes
 Year : 2026
 """
 
+from pathlib import Path
 from typing import Literal
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+ROOT_ENV = Path(__file__).resolve().parents[3] / ".env"
+
 
 class Settings(BaseSettings):
-    """Application settings, read from the environment or the `.env` file.
+    """Application settings, read from the environment or AgriVibe root `.env`.
 
     The two API keys and the database URL have no default, so the app fails at startup
     when one is missing instead of failing on the first request.
     """
 
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=ROOT_ENV, extra="ignore")
 
     openai_api_key: SecretStr
     pinecone_api_key: SecretStr
