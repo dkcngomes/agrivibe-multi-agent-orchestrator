@@ -1,3 +1,5 @@
+<img src="assests/logo/back_end.png" alt="Project Logo" width="200" />
+
 <!--
 Project : AgriVibes MCP Multi Agent Orchestration
 Maintained By : D.K.C.N Gomes
